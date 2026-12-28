@@ -23,6 +23,7 @@ import api, {
   formatMinutes,
   formatTimeVN,
   formatVND,
+  resolveMediaUrl,
   todayVN,
 } from '../api/client';
 import PhotoPreviewModal from '../components/PhotoPreviewModal';
@@ -46,6 +47,7 @@ export default function ManagerDashboard() {
     fullName: '',
     username: '',
     password: '',
+    email: '',
     phone: '',
     hourlyRate: 50000,
     defaultPayoutCycle: 'MONTHLY',
@@ -98,6 +100,7 @@ export default function ManagerDashboard() {
         fullName: '',
         username: '',
         password: '',
+        email: '',
         phone: '',
         hourlyRate: 50000,
         defaultPayoutCycle: 'MONTHLY',
@@ -171,8 +174,19 @@ export default function ManagerDashboard() {
     setNotice('');
     try {
       const res = await api.post('/payouts', payForm);
+      const { payout, emailResult } = res.data;
+      let mailNote = '';
+      if (emailResult?.status === 'SENT') {
+        mailNote = ` • Đã gửi email phiếu lương tới ${emailResult.to}`;
+      } else if (emailResult?.status === 'NO_EMAIL') {
+        mailNote = ' • (Chưa gửi mail vì nhân viên chưa có email)';
+      } else if (emailResult?.status === 'NOT_CONFIGURED') {
+        mailNote = ' • (Chưa cấu hình SMTP trong server/.env)';
+      } else if (emailResult?.status === 'FAILED') {
+        mailNote = ` • (Gửi mail lỗi: ${emailResult.reason})`;
+      }
       setNotice(
-        `Đã thanh toán ${formatVND(res.data.payout.finalAmount)} cho ${res.data.payout.employee.fullName}`
+        `Đã thanh toán ${formatVND(payout.finalAmount)} cho ${payout.employee.fullName}${mailNote}`
       );
       setPreview(null);
       setPayForm({ ...payForm, adjustment: 0, note: '' });
@@ -198,12 +212,14 @@ export default function ManagerDashboard() {
       <header className="bg-[#0C0F17]/90 backdrop-blur-xl border-b border-[#D4AF37]/20 sticky top-0 z-20">
         <div className="max-w-5xl mx-auto px-4 py-3.5 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl black-card flex items-center justify-center shrink-0">
-              <Crown className="w-5 h-5 text-[#F3D57A]" />
-            </div>
+            <img
+              src="/logo.png"
+              alt="HQFince"
+              className="w-9 h-9 rounded-xl object-cover border border-[#D4AF37]/40 shrink-0"
+            />
             <div>
               <h1 className="font-luxury font-bold text-base gold-text leading-tight">
-                HuaQuoc Finance
+                HQFince
               </h1>
               <p className="text-[11px] text-slate-400">
                 {employees.length} nhân sự •{' '}
@@ -316,6 +332,13 @@ export default function ManagerDashboard() {
                     className="w-full px-3.5 py-2.5 rounded-xl luxury-input"
                   />
                   <input
+                    type="email"
+                    placeholder="Email nhận phiếu lương"
+                    value={empForm.email}
+                    onChange={(e) => setEmpForm({ ...empForm, email: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-xl luxury-input"
+                  />
+                  <input
                     placeholder="Số điện thoại"
                     value={empForm.phone}
                     onChange={(e) => setEmpForm({ ...empForm, phone: e.target.value })}
@@ -369,6 +392,9 @@ export default function ManagerDashboard() {
                       <div className="text-xs text-slate-400">
                         @{emp.username} {emp.phone ? `• ${emp.phone}` : ''}
                       </div>
+                      {emp.email && (
+                        <div className="text-[11px] text-slate-400 truncate">{emp.email}</div>
+                      )}
                     </div>
                     {emp.isCheckedIn ? (
                       <span className="px-2.5 py-1 rounded-full text-xs bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 font-semibold shrink-0">
@@ -505,11 +531,11 @@ export default function ManagerDashboard() {
                     <div className="flex items-center gap-2 shrink-0">
                       {s.checkInPhoto && (
                         <img
-                          src={s.checkInPhoto}
+                          src={resolveMediaUrl(s.checkInPhoto)}
                           alt="Check-in"
                           onClick={() =>
                             setPreviewPhoto({
-                              photo: s.checkInPhoto,
+                              photo: resolveMediaUrl(s.checkInPhoto),
                               title: `${s.employee.fullName} • Check-in`,
                               subtitle: `${s.workDate} lúc ${formatTimeVN(s.checkInAt)}`,
                             })
@@ -519,11 +545,11 @@ export default function ManagerDashboard() {
                       )}
                       {s.checkOutPhoto && (
                         <img
-                          src={s.checkOutPhoto}
+                          src={resolveMediaUrl(s.checkOutPhoto)}
                           alt="Check-out"
                           onClick={() =>
                             setPreviewPhoto({
-                              photo: s.checkOutPhoto,
+                              photo: resolveMediaUrl(s.checkOutPhoto),
                               title: `${s.employee.fullName} • Check-out`,
                               subtitle: `${s.workDate} lúc ${formatTimeVN(s.checkOutAt)}`,
                             })

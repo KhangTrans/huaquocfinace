@@ -12,7 +12,13 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import api, { formatDateTimeVN, formatMinutes, formatTimeVN, formatVND } from '../api/client';
+import api, {
+  formatDateTimeVN,
+  formatMinutes,
+  formatTimeVN,
+  formatVND,
+  resolveMediaUrl,
+} from '../api/client';
 import SelfieCameraModal from '../components/SelfieCameraModal';
 import PhotoPreviewModal from '../components/PhotoPreviewModal';
 import LuxurySelect from '../components/LuxurySelect';
@@ -38,6 +44,7 @@ export default function EmployeeDashboard() {
     bankCode: user.employee?.bankCode || '',
     bankAccountNumber: user.employee?.bankAccountNumber || '',
     bankAccountName: user.employee?.bankAccountName || user.employee?.fullName || '',
+    email: user.employee?.email || '',
   });
   const [savingBank, setSavingBank] = useState(false);
 
@@ -213,6 +220,7 @@ export default function EmployeeDashboard() {
                   bankCode: user.employee?.bankCode || '',
                   bankAccountNumber: user.employee?.bankAccountNumber || '',
                   bankAccountName: user.employee?.bankAccountName || user.employee?.fullName || '',
+                  email: user.employee?.email || '',
                 });
                 setShowBankForm((v) => !v);
               }}
@@ -273,6 +281,17 @@ export default function EmployeeDashboard() {
                 value={bankForm.bankAccountName}
                 onChange={(e) => setBankForm({ ...bankForm, bankAccountName: e.target.value })}
                 className="w-full mt-1 px-3.5 py-2.5 rounded-xl luxury-input uppercase"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs text-slate-400">Email nhận phiếu thanh toán lương</label>
+              <input
+                type="email"
+                placeholder="VD: nhanvien@gmail.com"
+                value={bankForm.email}
+                onChange={(e) => setBankForm({ ...bankForm, email: e.target.value })}
+                className="w-full mt-1 px-3.5 py-2.5 rounded-xl luxury-input"
               />
             </div>
 
@@ -434,11 +453,11 @@ export default function EmployeeDashboard() {
                       <div className="flex items-center gap-2 shrink-0">
                         {s.checkInPhoto && (
                           <img
-                            src={s.checkInPhoto}
+                            src={resolveMediaUrl(s.checkInPhoto)}
                             alt="Check-in"
                             onClick={() =>
                               setPreviewPhoto({
-                                photo: s.checkInPhoto,
+                                photo: resolveMediaUrl(s.checkInPhoto),
                                 title: 'Ảnh Selfie Check-in',
                                 subtitle: `${s.workDate} • ${formatTimeVN(s.checkInAt)}`,
                               })
@@ -448,11 +467,11 @@ export default function EmployeeDashboard() {
                         )}
                         {s.checkOutPhoto && (
                           <img
-                            src={s.checkOutPhoto}
+                            src={resolveMediaUrl(s.checkOutPhoto)}
                             alt="Check-out"
                             onClick={() =>
                               setPreviewPhoto({
-                                photo: s.checkOutPhoto,
+                                photo: resolveMediaUrl(s.checkOutPhoto),
                                 title: 'Ảnh Selfie Check-out',
                                 subtitle: `${s.workDate} • ${formatTimeVN(s.checkOutAt)}`,
                               })

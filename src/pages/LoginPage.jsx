@@ -29,11 +29,11 @@ export default function LoginPage() {
 
       <div className="w-full max-w-md mx-auto relative z-10">
         <div className="flex flex-col items-center text-center mb-7 animate-fade-up">
-          <div className="w-16 h-16 rounded-2xl black-card flex items-center justify-center mb-4">
-            <Crown className="w-8 h-8 text-[#F3D57A]" />
+          <div className="w-20 h-20 rounded-2xl overflow-hidden border border-[#D4AF37]/50 shadow-[0_10px_30px_rgba(212,175,55,0.28)] mb-4">
+            <img src="/logo.png" alt="HQFince Logo" className="w-full h-full object-cover" />
           </div>
           <h1 className="font-luxury text-3xl font-bold gold-text tracking-wide">
-            HuaQuoc Finance
+            HQFince
           </h1>
           <p className="text-xs uppercase tracking-[0.22em] text-slate-400 mt-1.5">
             Chấm công • Hoa hồng • Quản trị lương
