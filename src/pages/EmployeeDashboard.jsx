@@ -10,6 +10,7 @@ import {
   Sparkles,
   Landmark,
   X,
+  BarChart3,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import api, {
@@ -23,6 +24,7 @@ import SelfieCameraModal from '../components/SelfieCameraModal';
 import PhotoPreviewModal from '../components/PhotoPreviewModal';
 import LuxurySelect from '../components/LuxurySelect';
 import FloatingBottomNav from '../components/FloatingBottomNav';
+import SalaryStatsPanel from '../components/SalaryStatsPanel';
 import { VIETNAM_BANKS, getBankLabel } from '../utils/vietqr';
 
 export default function EmployeeDashboard() {
@@ -136,6 +138,7 @@ export default function EmployeeDashboard() {
     { id: 'attendance', label: 'Chấm công', icon: Clock },
     { id: 'commissions', label: 'Hoa hồng', icon: Gift },
     { id: 'payouts', label: 'Lương', icon: Receipt },
+    { id: 'stats', label: 'Thống kê', icon: BarChart3 },
   ];
 
   return (
@@ -568,6 +571,8 @@ export default function EmployeeDashboard() {
               )}
             </>
           )}
+
+          {tab === 'stats' && <SalaryStatsPanel />}
         </section>
       </main>
 

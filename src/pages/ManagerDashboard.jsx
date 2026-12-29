@@ -16,6 +16,7 @@ import {
   QrCode,
   Copy,
   Check,
+  BarChart3,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import api, {
@@ -29,6 +30,7 @@ import api, {
 import PhotoPreviewModal from '../components/PhotoPreviewModal';
 import LuxurySelect from '../components/LuxurySelect';
 import FloatingBottomNav from '../components/FloatingBottomNav';
+import SalaryStatsPanel from '../components/SalaryStatsPanel';
 import { buildVietQRUrl, getBankLabel } from '../utils/vietqr';
 
 export default function ManagerDashboard() {
@@ -201,6 +203,7 @@ export default function ManagerDashboard() {
     { id: 'attendance', label: 'Chấm công', icon: Clock },
     { id: 'commissions', label: 'Hoa hồng', icon: Gift },
     { id: 'payouts', label: 'Thanh toán', icon: Wallet },
+    { id: 'stats', label: 'Thống kê', icon: BarChart3 },
   ];
 
   const activeWorkingCount = employees.filter((e) => e.isCheckedIn).length;
@@ -237,24 +240,26 @@ export default function ManagerDashboard() {
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-3.5 sm:px-4 pt-4 space-y-4">
-        {/* Banner Quỹ lương chờ thanh toán */}
-        <section className="black-card rounded-3xl p-4 sm:p-5 flex items-center justify-between gap-4 animate-fade-up">
-          <div>
-            <p className="text-[11px] uppercase tracking-[0.18em] text-[#F3D57A]/80">
-              Quỹ lương & hoa hồng chờ chi
-            </p>
-            <p className="font-luxury text-2xl sm:text-3xl font-bold gold-text tabular-nums mt-1">
-              {formatVND(totalUnpaidPayroll)}
-            </p>
-          </div>
-          <div className="text-right">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              {activeWorkingCount} đang làm
-            </span>
-          </div>
-        </section>
+      <main className={`${tab === 'stats' ? 'max-w-6xl' : 'max-w-5xl'} mx-auto px-3.5 sm:px-4 pt-4 space-y-4 transition-all`}>
+        {/* Banner Quỹ lương chờ thanh toán (ẩn ở tab Thống kê để tránh trùng KPI) */}
+        {tab !== 'stats' && (
+          <section className="black-card rounded-3xl p-4 sm:p-5 flex items-center justify-between gap-4 animate-fade-up">
+            <div>
+              <p className="text-[11px] uppercase tracking-[0.18em] text-[#F3D57A]/80">
+                Quỹ lương & hoa hồng chờ chi
+              </p>
+              <p className="font-luxury text-2xl sm:text-3xl font-bold gold-text tabular-nums mt-1">
+                {formatVND(totalUnpaidPayroll)}
+              </p>
+            </div>
+            <div className="text-right">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                {activeWorkingCount} đang làm
+              </span>
+            </div>
+          </section>
+        )}
 
         {/* Desktop Tabs */}
         <div className="hidden sm:flex luxury-card rounded-2xl p-1.5 gap-1">
@@ -971,6 +976,9 @@ export default function ManagerDashboard() {
             </div>
           </div>
         )}
+
+        {/* TAB 5: THỐNG KÊ LƯƠNG */}
+        {tab === 'stats' && <SalaryStatsPanel isManager employees={employees} />}
       </main>
 
       {/* Mobile Floating Bottom Navigation */}
