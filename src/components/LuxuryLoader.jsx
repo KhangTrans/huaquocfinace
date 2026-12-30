@@ -14,56 +14,30 @@ export default function LuxuryLoader({
   }
 
   const content = (
-    <div className="flex flex-col items-center justify-center gap-4 text-center select-none">
-      {/* Vòng xoay vàng kim đôi sang trọng */}
+    <div className="flex flex-col items-center justify-center gap-3.5 text-center select-none">
       <div className="relative flex items-center justify-center">
         <div
           className={`${
-            fullScreen ? 'w-20 h-20' : 'w-14 h-14'
-          } rounded-full border-[3px] border-[#D4AF37]/15 border-t-[#F9E498] border-r-[#D4AF37] animate-spin shadow-[0_0_24px_rgba(212,175,55,0.28)]`}
+            fullScreen ? 'w-14 h-14' : 'w-10 h-10'
+          } rounded-full border-2 border-white/10 border-t-[#D4AF37] animate-spin`}
         />
-        <div
-          className={`absolute ${
-            fullScreen ? 'w-14 h-14' : 'w-9 h-9'
-          } rounded-full border-2 border-transparent border-b-[#D4AF37]/60 border-l-[#F3D57A]/40 animate-spin`}
-          style={{ animationDirection: 'reverse', animationDuration: '1.35s' }}
-        />
-        {fullScreen ? (
+        {fullScreen && (
           <img
             src="/logo.png"
-            alt="Hứa Quốc"
-            className="absolute w-9 h-9 rounded-lg object-cover border border-[#D4AF37]/45"
+            alt="Hứa Quốc Finance"
+            className="absolute w-7 h-7 rounded-md object-cover"
           />
-        ) : (
-          <div className="absolute w-2.5 h-2.5 rounded-full bg-gradient-to-tr from-[#D4AF37] to-[#F9E498] animate-pulse" />
         )}
       </div>
 
-      {/* Chữ Hứa Quốc đang tải ..... */}
       <div className="space-y-1">
-        <div className="inline-flex items-baseline gap-1">
-          <span
-            className={`font-luxury font-bold gold-text tracking-wide ${
-              fullScreen ? 'text-lg sm:text-xl' : 'text-sm sm:text-base'
-            }`}
-          >
-            {text}
-          </span>
-          <span className="inline-flex items-center gap-0.5 ml-0.5" aria-hidden="true">
-            <span
-              className="w-1.5 h-1.5 rounded-full bg-[#F9E498] animate-bounce"
-              style={{ animationDelay: '0ms', animationDuration: '1s' }}
-            />
-            <span
-              className="w-1.5 h-1.5 rounded-full bg-[#D4AF37] animate-bounce"
-              style={{ animationDelay: '160ms', animationDuration: '1s' }}
-            />
-            <span
-              className="w-1.5 h-1.5 rounded-full bg-[#AA7C11] animate-bounce"
-              style={{ animationDelay: '320ms', animationDuration: '1s' }}
-            />
-          </span>
-        </div>
+        <p
+          className={`font-semibold text-[#F4F4F5] tracking-tight ${
+            fullScreen ? 'text-base' : 'text-sm'
+          }`}
+        >
+          {text}...
+        </p>
         {subtext && <p className="text-xs text-slate-400">{subtext}</p>}
       </div>
     </div>
@@ -71,9 +45,8 @@ export default function LuxuryLoader({
 
   if (fullScreen) {
     return (
-      <div className="min-h-dvh bg-[#090B10] flex items-center justify-center p-6 relative overflow-hidden">
-        <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 rounded-full bg-[#D4AF37]/10 blur-3xl" />
-        <div className="relative z-10">{content}</div>
+      <div className="min-h-dvh bg-[#0B0E14] flex items-center justify-center p-6">
+        {content}
       </div>
     );
   }

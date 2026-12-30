@@ -8,7 +8,6 @@ import {
   Power,
   Camera,
   CheckCircle2,
-  Sparkles,
   Landmark,
   X,
   BarChart3,
@@ -16,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import api, {
+  cachedGet,
   formatDateTimeVN,
   formatMinutes,
   formatTimeVN,
@@ -29,6 +29,7 @@ import FloatingBottomNav from '../components/FloatingBottomNav';
 import SalaryStatsPanel from '../components/SalaryStatsPanel';
 import CaseNotesPanel from '../components/CaseNotesPanel';
 import LuxuryLoader from '../components/LuxuryLoader';
+import ToastBanner from '../components/ToastBanner';
 import { VIETNAM_BANKS, getBankLabel } from '../utils/vietqr';
 
 export default function EmployeeDashboard() {
@@ -45,7 +46,7 @@ export default function EmployeeDashboard() {
   const tab = validTabs.includes(routeTab) ? routeTab : 'attendance';
   const setTab = (nextTab) => navigate(`/employee/${nextTab}`);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState('');
+  const [toast, setToast] = useState(null);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [cameraMode, setCameraMode] = useState(null);
   const [previewPhoto, setPreviewPhoto] = useState(null);
@@ -59,13 +60,13 @@ export default function EmployeeDashboard() {
   const [savingBank, setSavingBank] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (force = false) => {
     try {
       const [curRes, attRes, comRes, payRes] = await Promise.all([
-        api.get('/attendance/current'),
-        api.get('/attendance'),
-        api.get('/commissions'),
-        api.get('/payouts'),
+        cachedGet('/attendance/current', { ttlMs: 30_000, force }),
+        cachedGet('/attendance', { ttlMs: 60_000, force }),
+        cachedGet('/commissions', { ttlMs: 120_000, force }),
+        cachedGet('/payouts', { ttlMs: 120_000, force }),
       ]);
       setOpenSession(curRes.data.openSession);
       setSessions(attRes.data.sessions);
@@ -101,22 +102,22 @@ export default function EmployeeDashboard() {
 
   async function handleConfirmSelfie(photoDataUrl) {
     setBusy(true);
-    setNotice('');
     try {
       if (cameraMode === 'check-in') {
         await api.post('/attendance/check-in', { photo: photoDataUrl });
-        setNotice('Đã Check-in kèm ảnh selfie thành công!');
+        setToast({ type: 'success', text: 'Đã Check-in kèm ảnh selfie thành công!' });
       } else {
         const res = await api.post('/attendance/check-out', { photo: photoDataUrl });
         const s = res.data.session;
-        setNotice(
-          `Đã Check-out! Phiên này: ${formatMinutes(s.durationMinutes)} (+${formatVND(s.earnedAmount)})`
-        );
+        setToast({
+          type: 'success',
+          text: `Đã Check-out! Phiên này: ${formatMinutes(s.durationMinutes)} (+${formatVND(s.earnedAmount)})`,
+        });
       }
       setCameraMode(null);
-      await loadData();
+      await loadData(true);
     } catch (err) {
-      setNotice(err.response?.data?.message || 'Thao tác thất bại');
+      setToast({ type: 'error', text: err.response?.data?.message || 'Thao tác thất bại' });
     } finally {
       setBusy(false);
     }
@@ -124,9 +125,8 @@ export default function EmployeeDashboard() {
 
   async function handleSaveBank(e) {
     e.preventDefault();
-    setNotice('');
     if (!bankForm.bankCode) {
-      setNotice('Vui lòng chọn ngân hàng nhận lương');
+      setToast({ type: 'error', text: 'Vui lòng chọn ngân hàng nhận lương' });
       return;
     }
     setSavingBank(true);
@@ -134,9 +134,12 @@ export default function EmployeeDashboard() {
       await api.patch('/auth/bank-info', bankForm);
       await refreshUser();
       setShowBankForm(false);
-      setNotice('Đã lưu tài khoản ngân hàng nhận lương thành công!');
+      setToast({ type: 'success', text: 'Đã lưu tài khoản ngân hàng nhận lương thành công!' });
     } catch (err) {
-      setNotice(err.response?.data?.message || 'Lưu thông tin ngân hàng thất bại');
+      setToast({
+        type: 'error',
+        text: err.response?.data?.message || 'Lưu thông tin ngân hàng thất bại',
+      });
     } finally {
       setSavingBank(false);
     }
@@ -160,255 +163,50 @@ export default function EmployeeDashboard() {
   }
 
   return (
-    <div className="min-h-dvh bg-[#090B10] text-[#F5F2EB] pb-24 sm:pb-8">
+    <div className="min-h-dvh bg-[#0B0E14] text-[#F4F4F5] pb-28 sm:pb-8">
       {/* Top Bar */}
-      <header className="bg-[#0C0F17]/90 backdrop-blur-xl border-b border-[#D4AF37]/20 sticky top-0 z-20">
-        <div className="max-w-3xl mx-auto px-4 py-3.5 flex items-center justify-between">
-          <div className="min-w-0">
-            <h1 className="font-bold text-base truncate text-[#F5F2EB]">
-              {user.employee?.fullName || user.username}
-            </h1>
-            <p className="text-xs text-[#D4AF37]/85">
-              {formatVND(user.employee?.hourlyRate || 50000)}/giờ •{' '}
-              {user.employee?.defaultPayoutCycle === 'DAILY' ? 'Trả theo ngày' : 'Trả theo tháng'}
-            </p>
+      <header className="bg-[#0E121B]/95 backdrop-blur-md border-b border-white/10 sticky top-0 z-20">
+        <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img
+              src="/logo.png"
+              alt="Hứa Quốc Finance"
+              className="w-8 h-8 rounded-lg object-cover border border-white/15 shrink-0"
+            />
+            <div className="min-w-0">
+              <h1 className="font-bold text-sm sm:text-base truncate text-[#F4F4F5] leading-tight">
+                {user.employee?.fullName || user.username}
+              </h1>
+              <p className="text-[11px] text-slate-400">
+                {formatVND(user.employee?.hourlyRate || 50000)}/giờ •{' '}
+                {user.employee?.defaultPayoutCycle === 'DAILY' ? 'Trả theo ngày' : 'Trả theo tháng'}
+              </p>
+            </div>
           </div>
           <button
             onClick={logout}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-[#D4AF37]/20 text-xs font-medium text-slate-300 cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-xs font-medium text-slate-200 cursor-pointer shrink-0"
           >
-            <Power className="w-4 h-4 text-[#F3D57A]" />
+            <Power className="w-4 h-4 text-[#E6C667]" />
             <span className="hidden sm:inline">Đăng xuất</span>
           </button>
         </div>
       </header>
 
-      <main className="max-w-3xl mx-auto px-3.5 sm:px-4 pt-4 space-y-4">
-        {/* Thẻ Đen VIP - Tổng thu nhập chưa thanh toán */}
-        <section className="black-card rounded-3xl p-5 space-y-4 animate-fade-up">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 text-xs uppercase tracking-[0.16em] text-[#F3D57A]/80 font-medium">
-              <Sparkles className="w-3.5 h-3.5 text-[#F3D57A]" />
-              Thu nhập chờ thanh toán
-            </div>
-            <Wallet className="w-5 h-5 text-[#D4AF37]" />
-          </div>
-
-          <p className="font-luxury text-3xl sm:text-4xl font-bold gold-text tabular-nums">
-            {formatVND(totalUnpaid)}
-          </p>
-
-          <div className="grid grid-cols-2 gap-3 pt-3 border-t border-[#D4AF37]/15">
-            <div>
-              <div className="text-[11px] uppercase tracking-wider text-slate-400">Lương giờ</div>
-              <p className="text-base font-bold text-emerald-400 tabular-nums mt-0.5">
-                {formatVND(attendanceSummary.unpaidEarned)}
-              </p>
-              <p className="text-xs text-slate-400">
-                {formatMinutes(attendanceSummary.unpaidMinutes)}
-              </p>
-            </div>
-            <div className="text-right">
-              <div className="text-[11px] uppercase tracking-wider text-slate-400">Hoa hồng</div>
-              <p className="text-base font-bold text-[#F3D57A] tabular-nums mt-0.5">
-                {formatVND(commissionSummary.unpaidAmount)}
-              </p>
-              <p className="text-xs text-slate-400">{commissions.length} khoản</p>
-            </div>
-          </div>
-
-          {/* Thanh hiển thị / cài đặt ngân hàng nhận lương */}
-          <div className="pt-3 border-t border-[#D4AF37]/15 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0 text-xs">
-              <Landmark className="w-4 h-4 text-[#D4AF37] shrink-0" />
-              {user.employee?.bankAccountNumber ? (
-                <span className="text-slate-300 truncate">
-                  {getBankLabel(user.employee.bankCode)} •{' '}
-                  <span className="font-mono text-[#F3D57A]">
-                    {user.employee.bankAccountNumber}
-                  </span>
-                </span>
-              ) : (
-                <span className="text-amber-300/90 truncate">
-                  Chưa cài tài khoản ngân hàng nhận lương
-                </span>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setBankForm({
-                  bankCode: user.employee?.bankCode || '',
-                  bankAccountNumber: user.employee?.bankAccountNumber || '',
-                  bankAccountName: user.employee?.bankAccountName || user.employee?.fullName || '',
-                  email: user.employee?.email || '',
-                });
-                setShowBankForm((v) => !v);
-              }}
-              className="px-3 py-1.5 rounded-xl bg-[#D4AF37]/15 hover:bg-[#D4AF37]/25 border border-[#D4AF37]/35 text-[#F3D57A] text-xs font-semibold shrink-0 cursor-pointer"
-            >
-              {showBankForm ? 'Đóng' : user.employee?.bankAccountNumber ? 'Đổi NH' : 'Cài ngay'}
-            </button>
-          </div>
-        </section>
-
-        {showBankForm && (
-          <form
-            onSubmit={handleSaveBank}
-            className="luxury-card rounded-3xl p-5 space-y-3.5 animate-fade-up"
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-sm text-[#F3D57A] flex items-center gap-2">
-                <Landmark className="w-4 h-4" />
-                Tài khoản ngân hàng nhận lương (VietQR)
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowBankForm(false)}
-                className="text-slate-400 hover:text-white cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div>
-              <label className="text-xs text-slate-400">Ngân hàng *</label>
-              <LuxurySelect
-                className="mt-1"
-                value={bankForm.bankCode}
-                onChange={(val) => setBankForm({ ...bankForm, bankCode: val })}
-                placeholder="-- Chọn ngân hàng --"
-                options={VIETNAM_BANKS}
-              />
-            </div>
-
-            <div>
-              <label className="text-xs text-slate-400">Số tài khoản *</label>
-              <input
-                required
-                inputMode="numeric"
-                placeholder="VD: 190368686868"
-                value={bankForm.bankAccountNumber}
-                onChange={(e) => setBankForm({ ...bankForm, bankAccountNumber: e.target.value })}
-                className="w-full mt-1 px-3.5 py-2.5 rounded-xl luxury-input font-mono"
-              />
-            </div>
-
-            <div>
-              <label className="text-xs text-slate-400">Tên chủ tài khoản (không dấu càng tốt) *</label>
-              <input
-                required
-                placeholder="VD: NGUYEN VAN A"
-                value={bankForm.bankAccountName}
-                onChange={(e) => setBankForm({ ...bankForm, bankAccountName: e.target.value })}
-                className="w-full mt-1 px-3.5 py-2.5 rounded-xl luxury-input uppercase"
-              />
-            </div>
-
-            <div>
-              <label className="text-xs text-slate-400">Email nhận phiếu thanh toán lương</label>
-              <input
-                type="email"
-                placeholder="VD: nhanvien@gmail.com"
-                value={bankForm.email}
-                onChange={(e) => setBankForm({ ...bankForm, email: e.target.value })}
-                className="w-full mt-1 px-3.5 py-2.5 rounded-xl luxury-input"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={savingBank}
-              className="w-full py-3 rounded-xl gold-btn text-sm font-bold disabled:opacity-60 cursor-pointer"
-            >
-              {savingBank ? 'Đang lưu...' : 'Lưu tài khoản nhận lương'}
-            </button>
-          </form>
-        )}
-
-        {/* Card Check-in / Check-out */}
-        <section
-          className="luxury-card rounded-3xl p-5 space-y-4 animate-fade-up"
-          style={{ animationDelay: '70ms' }}
-        >
-          <div className="flex items-center justify-between">
-            <span
-              className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold ${
-                openSession
-                  ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/30'
-                  : 'bg-white/5 text-slate-300 border border-white/10'
-              }`}
-            >
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  openSession ? 'bg-emerald-400 animate-pulse' : 'bg-slate-400'
-                }`}
-              />
-              {openSession ? 'Đang trong ca làm' : 'Sẵn sàng vào ca'}
-            </span>
-            {openSession && (
-              <span className="text-xs text-slate-400">
-                Vào lúc {formatTimeVN(openSession.checkInAt)}
-              </span>
-            )}
-          </div>
-
-          {openSession ? (
-            <div className="text-center py-2">
-              <p className="text-4xl font-mono font-bold tracking-wider gold-text tabular-nums">
-                {hh}:{mm}:{ss}
-              </p>
-              <p className="text-xs text-slate-400 mt-1">
-                Đang ghi nhận thời gian làm việc phiên hiện tại
-              </p>
-            </div>
-          ) : (
-            <p className="text-sm text-slate-400 leading-relaxed">
-              Chụp ảnh Selfie trực tiếp để bắt đầu tính giờ. Có thể Check-in / Check-out nhiều lần
-              trong ngày.
-            </p>
-          )}
-
-          {openSession ? (
-            <button
-              onClick={() => setCameraMode('check-out')}
-              disabled={busy}
-              className="w-full inline-flex items-center justify-center gap-2.5 py-4 rounded-2xl bg-gradient-to-r from-rose-600 to-rose-700 hover:brightness-110 active:scale-[0.99] disabled:opacity-60 text-white text-base font-bold shadow-lg shadow-rose-950/50 transition cursor-pointer"
-            >
-              <Camera className="w-5 h-5" />
-              Check-out (Chụp Selfie)
-            </button>
-          ) : (
-            <button
-              onClick={() => setCameraMode('check-in')}
-              disabled={busy}
-              className="w-full inline-flex items-center justify-center gap-2.5 py-4 rounded-2xl gold-btn active:scale-[0.99] disabled:opacity-60 text-base font-bold transition cursor-pointer"
-            >
-              <Camera className="w-5 h-5" />
-              Check-in bắt đầu làm
-            </button>
-          )}
-        </section>
-
-        {notice && (
-          <div className="rounded-2xl bg-[#D4AF37]/12 border border-[#D4AF37]/35 px-4 py-3 text-sm text-[#F5D77F] flex items-center gap-2 animate-fade-up">
-            <CheckCircle2 className="w-4 h-4 shrink-0 text-[#F3D57A]" />
-            <span>{notice}</span>
-          </div>
-        )}
-
-        {/* Desktop Tab Bar */}
-        <div className="hidden sm:flex luxury-card rounded-2xl p-1.5 gap-1">
+      <main className={`${tab === 'stats' ? 'max-w-5xl' : 'max-w-4xl'} mx-auto px-3.5 sm:px-4 pt-4 space-y-4 transition-all`}>
+        {/* Desktop Tab Bar đặt ngay đầu main để chuyển tab nhanh */}
+        <div className="hidden sm:flex luxury-card rounded-xl p-1 gap-1">
           {navItems.map((item) => {
             const Icon = item.icon;
+            const isActive = tab === item.id;
             return (
               <button
                 key={item.id}
                 onClick={() => setTab(item.id)}
-                className={`flex-1 inline-flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
-                  tab === item.id
-                    ? 'gold-btn'
-                    : 'text-slate-400 hover:text-white hover:bg-white/5'
+                className={`flex-1 inline-flex items-center justify-center gap-2 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+                  isActive
+                    ? 'bg-[#D4AF37]/16 text-[#E6C667] border border-[#D4AF37]/35'
+                    : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.04] border border-transparent'
                 }`}
               >
                 <Icon className="w-4 h-4" />
@@ -417,6 +215,233 @@ export default function EmployeeDashboard() {
             );
           })}
         </div>
+
+        {/* Thanh trạng thái ca gọn 1 dòng khi ở các tab phụ */}
+        {tab !== 'attendance' && openSession && (
+          <div className="rounded-xl bg-[#121620] border border-emerald-500/30 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 text-emerald-300 font-medium">
+              <span className="w-2 h-2 rounded-full bg-emerald-400" />
+              <span>Đang trong ca</span>
+              <span className="font-mono font-bold text-[#F4F4F5] tabular-nums">
+                {hh}:{mm}:{ss}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setCameraMode('check-out')}
+              className="px-2.5 py-1 rounded-lg bg-rose-600/90 hover:bg-rose-500 text-white text-[11px] font-semibold cursor-pointer"
+            >
+              Check-out
+            </button>
+          </div>
+        )}
+
+        {/* Chỉ hiện thẻ Thu nhập + Check-in đầy đủ ở tab Chấm công để không ép cuộn ở các tab khác */}
+        {tab === 'attendance' && (
+          <>
+            {/* Sao kê thu nhập chờ thanh toán */}
+            <section className="black-card rounded-2xl p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-slate-400">
+                  Thu nhập chờ thanh toán
+                </span>
+                <Wallet className="w-4 h-4 text-[#E6C667]" />
+              </div>
+
+              <p className="text-3xl font-bold text-[#E6C667] tabular-nums tracking-tight">
+                {formatVND(totalUnpaid)}
+              </p>
+
+              <div className="grid grid-cols-2 gap-3 pt-3 border-t border-white/[0.08]">
+                <div>
+                  <div className="text-xs text-slate-400">Lương giờ</div>
+                  <p className="text-base font-bold text-emerald-400 tabular-nums mt-0.5">
+                    {formatVND(attendanceSummary.unpaidEarned)}
+                  </p>
+                  <p className="text-xs text-slate-400">
+                    {formatMinutes(attendanceSummary.unpaidMinutes)}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <div className="text-xs text-slate-400">Hoa hồng</div>
+                  <p className="text-base font-bold text-[#F4F4F5] tabular-nums mt-0.5">
+                    {formatVND(commissionSummary.unpaidAmount)}
+                  </p>
+                  <p className="text-xs text-slate-400">{commissions.length} khoản</p>
+                </div>
+              </div>
+
+              {/* Thanh hiển thị / cài đặt ngân hàng nhận lương */}
+              <div className="pt-3 border-t border-white/[0.08] flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0 text-xs">
+                  <Landmark className="w-4 h-4 text-[#E6C667] shrink-0" />
+                  {user.employee?.bankAccountNumber ? (
+                    <span className="text-slate-300 truncate">
+                      {getBankLabel(user.employee.bankCode)} •{' '}
+                      <span className="font-mono text-[#E6C667]">
+                        {user.employee.bankAccountNumber}
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="text-amber-300 truncate">
+                      Chưa cài tài khoản ngân hàng nhận lương
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBankForm({
+                      bankCode: user.employee?.bankCode || '',
+                      bankAccountNumber: user.employee?.bankAccountNumber || '',
+                      bankAccountName: user.employee?.bankAccountName || user.employee?.fullName || '',
+                      email: user.employee?.email || '',
+                    });
+                    setShowBankForm((v) => !v);
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[#E6C667] text-xs font-semibold shrink-0 cursor-pointer"
+                >
+                  {showBankForm ? 'Đóng' : user.employee?.bankAccountNumber ? 'Đổi NH' : 'Cài ngay'}
+                </button>
+              </div>
+            </section>
+
+            {showBankForm && (
+              <form
+                onSubmit={handleSaveBank}
+                className="luxury-card rounded-2xl p-5 space-y-3.5"
+              >
+                <div className="flex items-center justify-between">
+                  <h3 className="font-semibold text-sm text-[#F4F4F5] flex items-center gap-2">
+                    <Landmark className="w-4 h-4 text-[#E6C667]" />
+                    Tài khoản ngân hàng nhận lương (VietQR)
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setShowBankForm(false)}
+                    className="text-slate-400 hover:text-white cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div>
+                  <label className="text-xs text-slate-300">Ngân hàng *</label>
+                  <LuxurySelect
+                    className="mt-1"
+                    value={bankForm.bankCode}
+                    onChange={(val) => setBankForm({ ...bankForm, bankCode: val })}
+                    placeholder="-- Chọn ngân hàng --"
+                    options={VIETNAM_BANKS}
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs text-slate-300">Số tài khoản *</label>
+                  <input
+                    required
+                    inputMode="numeric"
+                    placeholder="VD: 190368686868"
+                    value={bankForm.bankAccountNumber}
+                    onChange={(e) => setBankForm({ ...bankForm, bankAccountNumber: e.target.value })}
+                    className="w-full mt-1 px-3.5 py-2.5 rounded-xl luxury-input font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs text-slate-300">Tên chủ tài khoản (không dấu càng tốt) *</label>
+                  <input
+                    required
+                    placeholder="VD: NGUYEN VAN A"
+                    value={bankForm.bankAccountName}
+                    onChange={(e) => setBankForm({ ...bankForm, bankAccountName: e.target.value })}
+                    className="w-full mt-1 px-3.5 py-2.5 rounded-xl luxury-input uppercase"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs text-slate-300">Email nhận phiếu thanh toán lương</label>
+                  <input
+                    type="email"
+                    placeholder="VD: nhanvien@gmail.com"
+                    value={bankForm.email}
+                    onChange={(e) => setBankForm({ ...bankForm, email: e.target.value })}
+                    className="w-full mt-1 px-3.5 py-2.5 rounded-xl luxury-input"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={savingBank}
+                  className="w-full py-2.5 rounded-xl gold-btn text-sm font-semibold disabled:opacity-60 cursor-pointer"
+                >
+                  {savingBank ? 'Đang lưu...' : 'Lưu tài khoản nhận lương'}
+                </button>
+              </form>
+            )}
+
+            {/* Card Check-in / Check-out */}
+            <section className="luxury-card rounded-2xl p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <span
+                  className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold ${
+                    openSession
+                      ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                      : 'bg-white/[0.05] text-slate-300 border border-white/10'
+                  }`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      openSession ? 'bg-emerald-400' : 'bg-slate-400'
+                    }`}
+                  />
+                  {openSession ? 'Đang trong ca làm' : 'Sẵn sàng vào ca'}
+                </span>
+                {openSession && (
+                  <span className="text-xs text-slate-400">
+                    Vào lúc {formatTimeVN(openSession.checkInAt)}
+                  </span>
+                )}
+              </div>
+
+              {openSession ? (
+                <div className="text-center py-2">
+                  <p className="text-4xl font-mono font-bold tracking-wider text-[#E6C667] tabular-nums">
+                    {hh}:{mm}:{ss}
+                  </p>
+                  <p className="text-xs text-slate-400 mt-1">
+                    Đang ghi nhận thời gian làm việc phiên hiện tại
+                  </p>
+                </div>
+              ) : (
+                <p className="text-sm text-slate-400 leading-relaxed">
+                  Chụp ảnh Selfie trực tiếp để bắt đầu tính giờ. Có thể Check-in / Check-out nhiều
+                  lần trong ngày.
+                </p>
+              )}
+
+              {openSession ? (
+                <button
+                  onClick={() => setCameraMode('check-out')}
+                  disabled={busy}
+                  className="w-full inline-flex items-center justify-center gap-2.5 py-3.5 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-60 text-white text-sm font-semibold transition cursor-pointer"
+                >
+                  <Camera className="w-4 h-4" />
+                  Check-out (Chụp Selfie)
+                </button>
+              ) : (
+                <button
+                  onClick={() => setCameraMode('check-in')}
+                  disabled={busy}
+                  className="w-full inline-flex items-center justify-center gap-2.5 py-3.5 rounded-xl gold-btn disabled:opacity-60 text-sm font-semibold transition cursor-pointer"
+                >
+                  <Camera className="w-4 h-4" />
+                  Check-in bắt đầu làm
+                </button>
+              )}
+            </section>
+          </>
+        )}
 
         {/* Danh sách dạng Card */}
         <section key={tab} className="space-y-3 animate-fade-up">
@@ -620,6 +645,8 @@ export default function EmployeeDashboard() {
         subtitle={previewPhoto?.subtitle}
         onClose={() => setPreviewPhoto(null)}
       />
+
+      <ToastBanner toast={toast} onClose={() => setToast(null)} />
     </div>
   );
 }

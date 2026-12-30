@@ -21,14 +21,18 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import api, {
+  buildCacheKey,
+  cachedGet,
   formatDateTimeVN,
   formatVND,
+  getCachedEntry,
   resolveMediaUrl,
   todayVN,
 } from '../api/client';
 import CameraCaptureModal from './CameraCaptureModal';
 import LuxurySelect from './LuxurySelect';
 import LuxuryLoader from './LuxuryLoader';
+import ConfirmModal from './ConfirmModal';
 
 function shiftDateYMD(ymd, delta) {
   const [y, m, d] = ymd.split('-').map(Number);
@@ -108,13 +112,13 @@ export default function CaseNotesPanel({
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [cameraTarget, setCameraTarget] = useState(null); // 'proof' | 'bill' | null
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const canModify = isManager || (Boolean(openSession) && canNoteServer);
 
-  const loadNotes = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
-    try {
+  const loadNotes = useCallback(
+    async (force = false) => {
       const params = {};
       if (!allDates && selectedDate) params.date = selectedDate;
       if (filterTab === 'PENDING') params.status = 'PENDING';
@@ -125,24 +129,49 @@ export default function CaseNotesPanel({
       }
       if (isManager && filterEmpId) params.employeeId = filterEmpId;
 
-      const res = await api.get('/case-notes', { params });
-      setNotes(res.data.notes || []);
-      setSummary(
-        res.data.summary || {
-          total: 0,
-          pendingCount: 0,
-          approvedCount: 0,
-          collectedCount: 0,
-          totalCollectedAmount: 0,
+      const key = buildCacheKey('/case-notes', params);
+      const cached = !force ? getCachedEntry(key, 60_000) : null;
+      if (cached?.data) {
+        setNotes(cached.data.notes || []);
+        setSummary(
+          cached.data.summary || {
+            total: 0,
+            pendingCount: 0,
+            approvedCount: 0,
+            collectedCount: 0,
+            totalCollectedAmount: 0,
+          }
+        );
+        setCanNoteServer(Boolean(cached.data.canNote));
+        if (cached.isFresh) {
+          setLoading(false);
+          return;
         }
-      );
-      setCanNoteServer(Boolean(res.data.canNote));
-    } catch (err) {
-      setErrorMsg(err.response?.data?.message || 'Không thể tải danh sách hồ sơ');
-    } finally {
-      setLoading(false);
-    }
-  }, [allDates, selectedDate, filterTab, filterEmpId, isManager]);
+      }
+
+      setLoading(true);
+      setErrorMsg('');
+      try {
+        const res = await cachedGet('/case-notes', { params, ttlMs: 60_000, force });
+        setNotes(res.data.notes || []);
+        setSummary(
+          res.data.summary || {
+            total: 0,
+            pendingCount: 0,
+            approvedCount: 0,
+            collectedCount: 0,
+            totalCollectedAmount: 0,
+          }
+        );
+        setCanNoteServer(Boolean(res.data.canNote));
+      } catch (err) {
+        setErrorMsg(err.response?.data?.message || 'Không thể tải danh sách hồ sơ');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [allDates, selectedDate, filterTab, filterEmpId, isManager]
+  );
 
   useEffect(() => {
     loadNotes();
@@ -152,10 +181,17 @@ export default function CaseNotesPanel({
     if (!modalOpen && !cameraTarget) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' && !saving && !cameraTarget) {
+        setModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
     return () => {
       document.body.style.overflow = prev;
+      window.removeEventListener('keydown', onKeyDown);
     };
-  }, [modalOpen, cameraTarget]);
+  }, [modalOpen, cameraTarget, saving]);
 
   function openCreateModal() {
     if (!canModify) {
@@ -284,18 +320,26 @@ export default function CaseNotesPanel({
     }
   }
 
-  async function handleDelete(note) {
+  function handleDelete(note) {
     if (!canModify) {
       setErrorMsg('Bạn đang ngoài phiên làm việc. Vui lòng Check-in để thao tác.');
       return;
     }
-    if (!window.confirm(`Xóa hồ sơ "${note.customerName}"?`)) return;
+    setDeleteTarget(note);
+  }
+
+  async function confirmDeleteNote() {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      await api.delete(`/case-notes/${note.id}`);
+      await api.delete(`/case-notes/${deleteTarget.id}`);
       setNotice('Đã xóa hồ sơ');
-      await loadNotes();
+      setDeleteTarget(null);
+      await loadNotes(true);
     } catch (err) {
       setErrorMsg(err.response?.data?.message || 'Không thể xóa hồ sơ');
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -702,8 +746,18 @@ export default function CaseNotesPanel({
       {/* Create / Edit Modal (Portal ra document.body để luôn căn giữa khung hình) */}
       {modalOpen &&
         createPortal(
-          <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 animate-backdrop">
-            <div className="w-full max-w-lg max-h-[90dvh] flex flex-col rounded-3xl bg-[#10141F] border border-[#D4AF37]/35 shadow-2xl overflow-hidden animate-modal-pop">
+          <div
+            className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 animate-backdrop"
+            onClick={() => {
+              if (!saving) setModalOpen(false);
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-lg max-h-[90dvh] flex flex-col rounded-2xl bg-[#121620] border border-white/12 shadow-2xl overflow-hidden animate-modal-pop"
+            >
               <div className="shrink-0 bg-[#10141F] px-5 py-4 border-b border-white/10 flex items-center justify-between">
                 <div>
                   <h3 className="font-bold text-base text-[#F9E498]">
@@ -999,6 +1053,17 @@ export default function CaseNotesPanel({
           />,
           document.body
         )}
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title={`Xóa hồ sơ "${deleteTarget?.customerName || ''}"?`}
+        description="Hồ sơ cùng ảnh minh chứng và bill gắn kèm sẽ bị xóa vĩnh viễn."
+        confirmLabel="Xóa hồ sơ"
+        variant="danger"
+        busy={deleting}
+        onConfirm={confirmDeleteNote}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

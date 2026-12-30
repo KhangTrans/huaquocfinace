@@ -36,8 +36,16 @@ import {
   Wallet,
   Printer,
   Layers,
+  Loader2,
 } from 'lucide-react';
-import api, { formatMinutes, formatVND, todayVN } from '../api/client';
+import api, {
+  buildCacheKey,
+  cachedGet,
+  formatMinutes,
+  formatVND,
+  getCachedEntry,
+  todayVN,
+} from '../api/client';
 import LuxurySelect from './LuxurySelect';
 import LuxuryLoader from './LuxuryLoader';
 
@@ -167,29 +175,49 @@ export default function SalaryStatsPanel({ isManager = false, employees = [] }) 
 
   const today = todayVN();
 
-  const fetchStats = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
+  const fetchStats = useCallback(
+    async (force = false) => {
       const params = { period, anchorDate };
       if (isManager && employeeId) {
         params.employeeId = employeeId;
       }
-      const res = await api.get('/stats/salary', { params });
-      setData(res.data);
-      const buckets = res.data.buckets || [];
-      if (buckets.length > 0) {
-        const lastActive = [...buckets].reverse().find((b) => b.totalSalary > 0);
-        setSelectedKey((lastActive || buckets[buckets.length - 1]).key);
-      } else {
-        setSelectedKey(null);
+
+      const key = buildCacheKey('/stats/salary', params);
+      const cached = !force ? getCachedEntry(key, 120_000) : null;
+
+      if (cached?.data) {
+        setData(cached.data);
+        const cBuckets = cached.data.buckets || [];
+        if (cBuckets.length > 0) {
+          const lastActive = [...cBuckets].reverse().find((b) => b.totalSalary > 0);
+          setSelectedKey((lastActive || cBuckets[cBuckets.length - 1]).key);
+        }
+        if (cached.isFresh) {
+          setLoading(false);
+          return;
+        }
       }
-    } catch (err) {
-      setError(err.response?.data?.message || 'Không thể tải dữ liệu thống kê');
-    } finally {
-      setLoading(false);
-    }
-  }, [period, anchorDate, employeeId, isManager]);
+
+      setLoading(true);
+      setError('');
+      try {
+        const res = await cachedGet('/stats/salary', { params, ttlMs: 120_000, force });
+        setData(res.data);
+        const buckets = res.data.buckets || [];
+        if (buckets.length > 0) {
+          const lastActive = [...buckets].reverse().find((b) => b.totalSalary > 0);
+          setSelectedKey((lastActive || buckets[buckets.length - 1]).key);
+        } else {
+          setSelectedKey(null);
+        }
+      } catch (err) {
+        setError(err.response?.data?.message || 'Không thể tải dữ liệu thống kê');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [period, anchorDate, employeeId, isManager]
+  );
 
   useEffect(() => {
     fetchStats();
@@ -332,7 +360,11 @@ export default function SalaryStatsPanel({ isManager = false, employees = [] }) 
               disabled={!buckets.length || exporting}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-xs font-semibold text-emerald-300 transition cursor-pointer disabled:opacity-40"
             >
-              <Download className={`w-3.5 h-3.5 ${exporting ? 'animate-bounce' : ''}`} />
+              {exporting ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Download className="w-3.5 h-3.5" />
+              )}
               {exporting ? 'Đang xuất Excel...' : 'Xuất Excel (.xlsx)'}
             </button>
             <button
@@ -345,7 +377,7 @@ export default function SalaryStatsPanel({ isManager = false, employees = [] }) 
             </button>
             <button
               type="button"
-              onClick={fetchStats}
+              onClick={() => fetchStats(true)}
               disabled={loading}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#D4AF37]/15 hover:bg-[#D4AF37]/25 border border-[#D4AF37]/35 text-xs font-semibold text-[#F9E498] transition cursor-pointer disabled:opacity-40"
             >

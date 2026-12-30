@@ -12,7 +12,6 @@ import {
   Lock,
   Unlock,
   X,
-  Crown,
   Landmark,
   QrCode,
   Copy,
@@ -22,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import api, {
+  cachedGet,
   formatDateTimeVN,
   formatMinutes,
   formatTimeVN,
@@ -35,6 +35,9 @@ import FloatingBottomNav from '../components/FloatingBottomNav';
 import SalaryStatsPanel from '../components/SalaryStatsPanel';
 import CaseNotesPanel from '../components/CaseNotesPanel';
 import LuxuryLoader from '../components/LuxuryLoader';
+import ConfirmModal from '../components/ConfirmModal';
+import ToastBanner from '../components/ToastBanner';
+import AdminNotificationBell from '../components/AdminNotificationBell';
 import { buildVietQRUrl, getBankLabel } from '../utils/vietqr';
 
 export default function ManagerDashboard() {
@@ -48,7 +51,9 @@ export default function ManagerDashboard() {
   const [sessions, setSessions] = useState([]);
   const [commissions, setCommissions] = useState([]);
   const [payouts, setPayouts] = useState([]);
-  const [notice, setNotice] = useState('');
+  const [toast, setToast] = useState(null);
+  const [confirmState, setConfirmState] = useState(null);
+  const [actionBusy, setActionBusy] = useState(false);
   const [previewPhoto, setPreviewPhoto] = useState(null);
   const [showEmpForm, setShowEmpForm] = useState(false);
   const [showComForm, setShowComForm] = useState(false);
@@ -84,13 +89,14 @@ export default function ManagerDashboard() {
   const [copiedAcc, setCopiedAcc] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
 
-  const loadAll = useCallback(async () => {
+  const loadAll = useCallback(async (force = false) => {
     try {
+      const attParams = filterEmpId ? { employeeId: filterEmpId } : {};
       const [empRes, attRes, comRes, payRes] = await Promise.all([
-        api.get('/employees'),
-        api.get('/attendance', { params: filterEmpId ? { employeeId: filterEmpId } : {} }),
-        api.get('/commissions'),
-        api.get('/payouts'),
+        cachedGet('/employees', { ttlMs: 120_000, force }),
+        cachedGet('/attendance', { params: attParams, ttlMs: 60_000, force }),
+        cachedGet('/commissions', { ttlMs: 120_000, force }),
+        cachedGet('/payouts', { ttlMs: 120_000, force }),
       ]);
       setEmployees(empRes.data.employees);
       setSessions(attRes.data.sessions);
@@ -107,10 +113,13 @@ export default function ManagerDashboard() {
 
   async function handleCreateEmployee(e) {
     e.preventDefault();
-    setNotice('');
+    setActionBusy(true);
     try {
       await api.post('/employees', empForm);
-      setNotice(`Đã tạo nhân viên ${empForm.fullName} (tài khoản: ${empForm.username})`);
+      setToast({
+        type: 'success',
+        text: `Đã tạo nhân viên ${empForm.fullName} (tài khoản: ${empForm.username})`,
+      });
       setEmpForm({
         fullName: '',
         username: '',
@@ -121,94 +130,187 @@ export default function ManagerDashboard() {
         defaultPayoutCycle: 'MONTHLY',
       });
       setShowEmpForm(false);
-      await loadAll();
+      await loadAll(true);
     } catch (err) {
-      setNotice(err.response?.data?.message || 'Tạo nhân viên thất bại');
+      setToast({ type: 'error', text: err.response?.data?.message || 'Tạo nhân viên thất bại' });
+    } finally {
+      setActionBusy(false);
     }
   }
 
-  async function handleToggleActive(emp) {
-    await api.patch(`/employees/${emp.id}`, { isActive: !emp.isActive });
-    await loadAll();
+  function handleToggleActive(emp) {
+    const nextActive = !emp.isActive;
+    setConfirmState({
+      title: nextActive ? `Mở khóa tài khoản ${emp.fullName}?` : `Khóa tài khoản ${emp.fullName}?`,
+      description: nextActive
+        ? `Nhân viên @${emp.username} sẽ có thể đăng nhập và chấm công trở lại.`
+        : `Nhân viên @${emp.username} sẽ bị chặn đăng nhập ngay lập tức.`,
+      confirmLabel: nextActive ? 'Mở khóa' : 'Khóa tài khoản',
+      variant: nextActive ? 'primary' : 'danger',
+      onConfirm: async () => {
+        setActionBusy(true);
+        try {
+          await api.patch(`/employees/${emp.id}`, { isActive: nextActive });
+          setToast({
+            type: 'success',
+            text: nextActive
+              ? `Đã mở khóa tài khoản ${emp.fullName}`
+              : `Đã khóa tài khoản ${emp.fullName}`,
+          });
+          setConfirmState(null);
+          await loadAll(true);
+        } catch (err) {
+          setToast({
+            type: 'error',
+            text: err.response?.data?.message || 'Cập nhật trạng thái tài khoản thất bại',
+          });
+        } finally {
+          setActionBusy(false);
+        }
+      },
+    });
   }
 
-  async function handleManualCheckout(session) {
-    await api.patch(`/attendance/${session.id}`, {
-      checkOutAt: new Date().toISOString(),
-      note: 'Quản lý chốt check-out thủ công',
+  function handleManualCheckout(session) {
+    setConfirmState({
+      title: 'Chốt Check-out thủ công?',
+      description: `Hệ thống sẽ kết thúc ca làm đang mở của ${session.employee?.fullName || 'nhân viên'} tại thời điểm hiện tại và tính lương giờ tương ứng.`,
+      confirmLabel: 'Chốt Check-out',
+      variant: 'primary',
+      onConfirm: async () => {
+        setActionBusy(true);
+        try {
+          await api.patch(`/attendance/${session.id}`, {
+            checkOutAt: new Date().toISOString(),
+            note: 'Quản lý chốt check-out thủ công',
+          });
+          setToast({ type: 'success', text: 'Đã chốt Check-out thủ công cho nhân viên' });
+          setConfirmState(null);
+          await loadAll(true);
+        } catch (err) {
+          setToast({
+            type: 'error',
+            text: err.response?.data?.message || 'Chốt Check-out thủ công thất bại',
+          });
+        } finally {
+          setActionBusy(false);
+        }
+      },
     });
-    setNotice('Đã chốt Check-out thủ công cho nhân viên');
-    await loadAll();
   }
 
   async function handleCreateCommission(e) {
     e.preventDefault();
-    setNotice('');
     if (!comForm.employeeId) {
-      setNotice('Vui lòng chọn nhân viên để thêm hoa hồng');
+      setToast({ type: 'error', text: 'Vui lòng chọn nhân viên để thêm hoa hồng' });
       return;
     }
+    setActionBusy(true);
     try {
       await api.post('/commissions', comForm);
-      setNotice('Đã thêm khoản hoa hồng thành công');
+      setToast({ type: 'success', text: 'Đã thêm khoản hoa hồng thành công' });
       setComForm({ ...comForm, amount: '', description: '' });
       setShowComForm(false);
-      await loadAll();
+      await loadAll(true);
     } catch (err) {
-      setNotice(err.response?.data?.message || 'Thêm hoa hồng thất bại');
+      setToast({ type: 'error', text: err.response?.data?.message || 'Thêm hoa hồng thất bại' });
+    } finally {
+      setActionBusy(false);
     }
   }
 
-  async function handleDeleteCommission(id) {
-    try {
-      await api.delete(`/commissions/${id}`);
-      await loadAll();
-    } catch (err) {
-      setNotice(err.response?.data?.message || 'Không thể xóa hoa hồng');
-    }
+  function handleDeleteCommission(id) {
+    setConfirmState({
+      title: 'Xóa khoản hoa hồng này?',
+      description: 'Khoản hoa hồng chưa thanh toán sẽ bị xóa vĩnh viễn và không thể hoàn tác.',
+      confirmLabel: 'Xóa hoa hồng',
+      variant: 'danger',
+      onConfirm: async () => {
+        setActionBusy(true);
+        try {
+          await api.delete(`/commissions/${id}`);
+          setToast({ type: 'success', text: 'Đã xóa khoản hoa hồng' });
+          setConfirmState(null);
+          await loadAll(true);
+        } catch (err) {
+          setToast({ type: 'error', text: err.response?.data?.message || 'Không thể xóa hoa hồng' });
+        } finally {
+          setActionBusy(false);
+        }
+      },
+    });
   }
 
   async function handlePreviewPayout() {
     if (!payForm.employeeId) {
-      setNotice('Vui lòng chọn nhân viên để tính lương');
+      setToast({ type: 'error', text: 'Vui lòng chọn nhân viên để tính lương' });
       return;
     }
-    setNotice('');
-    const res = await api.get('/payouts/preview', {
-      params: {
-        employeeId: payForm.employeeId,
-        payoutType: payForm.payoutType,
-        date: payForm.date,
-        month: payForm.month,
-      },
-    });
-    setPreview(res.data);
+    setActionBusy(true);
+    try {
+      const res = await api.get('/payouts/preview', {
+        params: {
+          employeeId: payForm.employeeId,
+          payoutType: payForm.payoutType,
+          date: payForm.date,
+          month: payForm.month,
+        },
+      });
+      setPreview(res.data);
+    } catch (err) {
+      setToast({ type: 'error', text: err.response?.data?.message || 'Không thể tính phiếu lương' });
+    } finally {
+      setActionBusy(false);
+    }
   }
 
-  async function handleConfirmPayout() {
-    setNotice('');
-    try {
-      const res = await api.post('/payouts', payForm);
-      const { payout, emailResult } = res.data;
-      let mailNote = '';
-      if (emailResult?.status === 'SENT') {
-        mailNote = ` • Đã gửi email phiếu lương tới ${emailResult.to}`;
-      } else if (emailResult?.status === 'NO_EMAIL') {
-        mailNote = ' • (Chưa gửi mail vì nhân viên chưa có email)';
-      } else if (emailResult?.status === 'NOT_CONFIGURED') {
-        mailNote = ' • (Chưa cấu hình SMTP trong server/.env)';
-      } else if (emailResult?.status === 'FAILED') {
-        mailNote = ` • (Gửi mail lỗi: ${emailResult.reason})`;
-      }
-      setNotice(
-        `Đã thanh toán ${formatVND(payout.finalAmount)} cho ${payout.employee.fullName}${mailNote}`
-      );
-      setPreview(null);
-      setPayForm({ ...payForm, adjustment: 0, note: '' });
-      await loadAll();
-    } catch (err) {
-      setNotice(err.response?.data?.message || 'Thanh toán thất bại');
+  function handleConfirmPayout() {
+    if (!preview) return;
+    const finalPay = preview.finalAmount + (Number(payForm.adjustment) || 0);
+    if (finalPay < 0) {
+      setToast({ type: 'error', text: 'Tổng thực nhận sau điều chỉnh không được nhỏ hơn 0 ₫' });
+      return;
     }
+    const periodText =
+      preview.periodStart === preview.periodEnd
+        ? preview.periodStart
+        : `${preview.periodStart} → ${preview.periodEnd}`;
+
+    setConfirmState({
+      title: 'Xác nhận chốt & chi lương?',
+      description: `Nhân viên: ${preview.employee?.fullName || ''}\nKỳ lương: ${periodText}\nSố tiền thực chi: ${formatVND(finalPay)}\n\nSau khi xác nhận, các ca chấm công và hoa hồng trong kỳ sẽ được đánh dấu Đã thanh toán.`,
+      confirmLabel: 'Xác nhận chi lương',
+      variant: 'primary',
+      onConfirm: async () => {
+        setActionBusy(true);
+        try {
+          const res = await api.post('/payouts', payForm);
+          const { payout, emailResult } = res.data;
+          let mailNote = '';
+          if (emailResult?.status === 'SENT') {
+            mailNote = ` • Đã gửi email tới ${emailResult.to}`;
+          } else if (emailResult?.status === 'NO_EMAIL') {
+            mailNote = ' • (Chưa gửi mail vì nhân viên chưa có email)';
+          } else if (emailResult?.status === 'NOT_CONFIGURED') {
+            mailNote = ' • (Chưa cấu hình SMTP)';
+          } else if (emailResult?.status === 'FAILED') {
+            mailNote = ` • (Gửi mail lỗi: ${emailResult.reason})`;
+          }
+          setToast({
+            type: 'success',
+            text: `Đã thanh toán ${formatVND(payout.finalAmount)} cho ${payout.employee.fullName}${mailNote}`,
+          });
+          setConfirmState(null);
+          setPreview(null);
+          setPayForm({ ...payForm, adjustment: 0, note: '' });
+          await loadAll(true);
+        } catch (err) {
+          setToast({ type: 'error', text: err.response?.data?.message || 'Thanh toán thất bại' });
+        } finally {
+          setActionBusy(false);
+        }
+      },
+    });
   }
 
   const navItems = [
@@ -228,19 +330,19 @@ export default function ManagerDashboard() {
   }
 
   return (
-    <div className="min-h-dvh bg-[#090B10] text-[#F5F2EB] pb-24 sm:pb-8">
+    <div className="min-h-dvh bg-[#0B0E14] text-[#F4F4F5] pb-28 sm:pb-8">
       {/* Header */}
-      <header className="bg-[#0C0F17]/90 backdrop-blur-xl border-b border-[#D4AF37]/20 sticky top-0 z-20">
-        <div className="max-w-5xl mx-auto px-4 py-3.5 flex items-center justify-between">
+      <header className="bg-[#0E121B]/95 backdrop-blur-md border-b border-white/10 sticky top-0 z-20">
+        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <img
               src="/logo.png"
-              alt="HQFince"
-              className="w-9 h-9 rounded-xl object-cover border border-[#D4AF37]/40 shrink-0"
+              alt="Hứa Quốc Finance"
+              className="w-9 h-9 rounded-xl object-cover border border-white/15 shrink-0"
             />
             <div>
-              <h1 className="font-luxury font-bold text-base gold-text leading-tight">
-                HQFince
+              <h1 className="font-bold text-sm sm:text-base text-[#F4F4F5] leading-tight">
+                Hứa Quốc Finance
               </h1>
               <p className="text-[11px] text-slate-400">
                 {employees.length} nhân sự •{' '}
@@ -248,49 +350,65 @@ export default function ManagerDashboard() {
               </p>
             </div>
           </div>
-          <button
-            onClick={logout}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-[#D4AF37]/20 text-xs font-medium text-slate-300 cursor-pointer"
-          >
-            <Power className="w-4 h-4 text-[#F3D57A]" />
-            <span className="hidden sm:inline">{user.username}</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <AdminNotificationBell
+              onPreviewPhoto={setPreviewPhoto}
+              onAttendanceEvent={(evt) => {
+                const isCheckIn = evt.type === 'CHECK_IN';
+                setToast({
+                  type: 'success',
+                  text: isCheckIn
+                    ? `${evt.employeeName} vừa Check-in vào ca làm`
+                    : `${evt.employeeName} vừa Check-out (${formatMinutes(evt.durationMinutes)} • +${formatVND(evt.earnedAmount)})`,
+                });
+                loadAll(true);
+              }}
+            />
+            <button
+              onClick={logout}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-xs font-medium text-slate-200 cursor-pointer"
+            >
+              <Power className="w-4 h-4 text-[#E6C667]" />
+              <span className="hidden sm:inline">{user.username}</span>
+            </button>
+          </div>
         </div>
       </header>
 
       <main className={`${tab === 'stats' ? 'max-w-6xl' : 'max-w-5xl'} mx-auto px-3.5 sm:px-4 pt-4 space-y-4 transition-all`}>
         {/* Banner Quỹ lương chờ thanh toán (ẩn ở tab Thống kê để tránh trùng KPI) */}
         {tab !== 'stats' && (
-          <section className="black-card rounded-3xl p-4 sm:p-5 flex items-center justify-between gap-4 animate-fade-up">
+          <section className="black-card rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-4">
             <div>
-              <p className="text-[11px] uppercase tracking-[0.18em] text-[#F3D57A]/80">
+              <p className="text-xs font-medium text-slate-400">
                 Quỹ lương & hoa hồng chờ chi
               </p>
-              <p className="font-luxury text-2xl sm:text-3xl font-bold gold-text tabular-nums mt-1">
+              <p className="text-2xl sm:text-3xl font-bold text-[#E6C667] tabular-nums mt-1 tracking-tight">
                 {formatVND(totalUnpaidPayroll)}
               </p>
             </div>
             <div className="text-right">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                 {activeWorkingCount} đang làm
               </span>
             </div>
           </section>
         )}
 
-        {/* Desktop Tabs */}
-        <div className="hidden sm:flex luxury-card rounded-2xl p-1.5 gap-1">
+        {/* Desktop Tabs (tách biệt rõ ràng với CTA chính) */}
+        <div className="hidden sm:flex luxury-card rounded-xl p-1 gap-1">
           {navItems.map((item) => {
             const Icon = item.icon;
+            const isActive = tab === item.id;
             return (
               <button
                 key={item.id}
                 onClick={() => setTab(item.id)}
-                className={`flex-1 inline-flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
-                  tab === item.id
-                    ? 'gold-btn'
-                    : 'text-slate-400 hover:text-white hover:bg-white/5'
+                className={`flex-1 inline-flex items-center justify-center gap-2 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+                  isActive
+                    ? 'bg-[#D4AF37]/16 text-[#E6C667] border border-[#D4AF37]/35'
+                    : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.04] border border-transparent'
                 }`}
               >
                 <Icon className="w-4 h-4" />
@@ -299,12 +417,6 @@ export default function ManagerDashboard() {
             );
           })}
         </div>
-
-        {notice && (
-          <div className="rounded-2xl bg-[#D4AF37]/12 border border-[#D4AF37]/35 px-4 py-3 text-sm text-[#F5D77F] animate-fade-up">
-            {notice}
-          </div>
-        )}
 
         {/* TAB 1: NHÂN VIÊN */}
         {tab === 'employees' && (
@@ -1017,6 +1129,19 @@ export default function ManagerDashboard() {
         subtitle={previewPhoto?.subtitle}
         onClose={() => setPreviewPhoto(null)}
       />
+
+      <ConfirmModal
+        open={Boolean(confirmState)}
+        title={confirmState?.title}
+        description={confirmState?.description}
+        confirmLabel={confirmState?.confirmLabel}
+        variant={confirmState?.variant}
+        busy={actionBusy}
+        onConfirm={confirmState?.onConfirm}
+        onCancel={() => setConfirmState(null)}
+      />
+
+      <ToastBanner toast={toast} onClose={() => setToast(null)} />
     </div>
   );
 }

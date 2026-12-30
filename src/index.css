@@ -6,8 +6,14 @@
     font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: none;
-    background-color: #090b10;
-    color: #f5f2eb;
+    background-color: #0b0e14;
+    color: #f4f4f5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background-color: rgba(212, 175, 55, 0.28);
+    color: #fef9e7;
   }
 
   input,
@@ -24,138 +30,99 @@
       font-size: 14px;
     }
   }
+
+  /* Custom dark scrollbar */
+  ::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #0b0e14;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #232a3b;
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #334155;
+  }
 }
 
 .font-luxury {
-  font-family: 'Playfair Display', Georgia, serif;
+  font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+  letter-spacing: -0.02em;
 }
 
+/* Solid refined brass accent — no gradient text */
 .gold-text {
-  background: linear-gradient(135deg, #f9e498 0%, #d4af37 50%, #b38728 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: #e6c667;
 }
 
+/* Primary CTA — solid matte brass, smooth ease-out, zero infinite shimmer */
 .gold-btn {
-  position: relative;
-  overflow: hidden;
-  background: linear-gradient(135deg, #f3d57a 0%, #d4af37 52%, #aa7c11 100%);
-  color: #0b0d12;
-  box-shadow: 0 8px 24px -6px rgba(212, 175, 55, 0.45);
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease, box-shadow 0.2s ease;
-}
-
-.gold-btn::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    115deg,
-    transparent 20%,
-    rgba(255, 255, 255, 0.42) 50%,
-    transparent 80%
-  );
-  transform: translateX(-130%);
-  animation: goldShimmer 4.2s ease-in-out infinite;
-  pointer-events: none;
+  background-color: #d4af37;
+  color: #0b0e14;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transition: background-color 0.16s ease-out, transform 0.14s ease-out;
 }
 
 .gold-btn:hover {
-  filter: brightness(1.07);
-  box-shadow: 0 12px 28px -6px rgba(212, 175, 55, 0.6);
+  background-color: #e2c15a;
 }
 
 .gold-btn:active {
-  transform: scale(0.97);
+  transform: scale(0.985);
 }
 
+.gold-btn:focus-visible {
+  outline: 2px solid #f3d57a;
+  outline-offset: 2px;
+}
+
+/* Standard matte surface card */
 .luxury-card {
-  background: linear-gradient(180deg, rgba(22, 27, 38, 0.94) 0%, rgba(14, 18, 27, 0.98) 100%);
-  border: 1px solid rgba(212, 175, 55, 0.18);
-  box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.65);
-  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+  background-color: #121620;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: border-color 0.18s ease-out;
 }
 
 .luxury-card:hover {
-  border-color: rgba(212, 175, 55, 0.34);
+  border-color: rgba(255, 255, 255, 0.14);
 }
 
+/* Highlighted financial summary surface — matte slate with subtle brass border, zero sheen */
 .black-card {
-  position: relative;
-  overflow: hidden;
-  background:
-    radial-gradient(circle at 88% 12%, rgba(212, 175, 55, 0.24) 0%, transparent 45%),
-    radial-gradient(circle at 10% 90%, rgba(16, 185, 129, 0.12) 0%, transparent 45%),
-    linear-gradient(135deg, #1a1f2c 0%, #0d1017 55%, #161b26 100%);
-  border: 1px solid rgba(212, 175, 55, 0.38);
-  box-shadow:
-    0 18px 40px -15px rgba(0, 0, 0, 0.85),
-    inset 0 1px 0 rgba(249, 228, 152, 0.22);
-}
-
-.black-card::before {
-  content: '';
-  position: absolute;
-  top: -50%;
-  left: -60%;
-  width: 55%;
-  height: 200%;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(249, 228, 152, 0.09),
-    transparent
-  );
-  transform: rotate(22deg);
-  animation: cardSheen 6.5s ease-in-out infinite;
-  pointer-events: none;
+  background-color: #151a26;
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.65);
 }
 
 .luxury-input {
   background-color: #0c1018;
-  border: 1px solid rgba(212, 175, 55, 0.22);
-  color: #f5f2eb;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #f4f4f5;
+  transition: border-color 0.16s ease-out, box-shadow 0.16s ease-out;
 }
 
 .luxury-input::placeholder {
-  color: #64748b;
+  color: #94a3b8;
 }
 
 .luxury-input:focus {
   outline: none;
   border-color: #d4af37;
-  box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.22);
+  box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.2);
 }
 
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Luxury Motion Keyframes */
-@keyframes goldShimmer {
-  0%, 62% {
-    transform: translateX(-130%);
-  }
-  100% {
-    transform: translateX(130%);
-  }
-}
-
-@keyframes cardSheen {
-  0%, 58% {
-    transform: translateX(-120%) rotate(22deg);
-  }
-  100% {
-    transform: translateX(360%) rotate(22deg);
-  }
-}
-
+/* Subtle, purposeful transitions only */
 @keyframes fadeSlideUp {
   from {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -166,7 +133,7 @@
 @keyframes modalPop {
   from {
     opacity: 0;
-    transform: scale(0.94) translateY(10px);
+    transform: scale(0.97) translateY(6px);
   }
   to {
     opacity: 1;
@@ -183,20 +150,9 @@
   }
 }
 
-@keyframes floatGlow {
-  0%, 100% {
-    transform: translate(-50%, 0) scale(1);
-    opacity: 0.75;
-  }
-  50% {
-    transform: translate(-50%, 16px) scale(1.08);
-    opacity: 1;
-  }
-}
-
 @keyframes shutterFlash {
   0% {
-    opacity: 0.9;
+    opacity: 0.85;
   }
   100% {
     opacity: 0;
@@ -204,23 +160,19 @@
 }
 
 .animate-fade-up {
-  animation: fadeSlideUp 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: fadeSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-modal-pop {
-  animation: modalPop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: modalPop 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-backdrop {
-  animation: backdropFade 0.22s ease-out both;
-}
-
-.animate-float-glow {
-  animation: floatGlow 7s ease-in-out infinite;
+  animation: backdropFade 0.16s ease-out both;
 }
 
 .animate-shutter {
-  animation: shutterFlash 0.26s ease-out forwards;
+  animation: shutterFlash 0.24s ease-out forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
