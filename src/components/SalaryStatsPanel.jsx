@@ -163,6 +163,7 @@ export default function SalaryStatsPanel({ isManager = false, employees = [] }) 
   const [selectedKey, setSelectedKey] = useState(null);
   const [statusFilter, setStatusFilter] = useState('all'); // all | active | unpaid | paid
   const [sortBy, setSortBy] = useState('date'); // date | amount | minutes
+  const [exporting, setExporting] = useState(false);
 
   const today = todayVN();
 
@@ -227,47 +228,35 @@ export default function SalaryStatsPanel({ isManager = false, employees = [] }) 
     setAnchorDate(next > today ? today : next);
   }
 
-  function handleExportCSV() {
-    if (!buckets.length) return;
-    const headers = [
-      'Kỳ',
-      'Từ ngày',
-      'Đến ngày',
-      'Số phút làm',
-      'Số ca',
-      'Lương giờ (VND)',
-      'Hoa hồng (VND)',
-      'Tổng lương (VND)',
-      'Đã thanh toán (VND)',
-      'Chờ thanh toán (VND)',
-    ];
-    const lines = [
-      headers.join(','),
-      ...buckets.map((b) =>
-        [
-          `"${b.fullLabel}"`,
-          b.periodStart,
-          b.periodEnd,
-          b.totalMinutes,
-          b.sessionsCount,
-          b.hourlyPay,
-          b.commission,
-          b.totalSalary,
-          b.paidAmount,
-          b.unpaidAmount,
-        ].join(',')
-      ),
-    ];
-    const bom = '\uFEFF';
-    const blob = new Blob([bom + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `bao-cao-luong-${period}-${data?.rangeStart || today}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+  async function handleExportExcel() {
+    if (!buckets.length || exporting) return;
+    setExporting(true);
+    setError('');
+    try {
+      const params = { period, anchorDate };
+      if (isManager && employeeId) {
+        params.employeeId = employeeId;
+      }
+      const res = await api.get('/stats/export-excel', {
+        params,
+        responseType: 'blob',
+      });
+      const blob = new Blob([res.data], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Bao-Cao-Thanh-Toan-Luong-${period}-${data?.rangeStart || today}_den_${data?.rangeEnd || today}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError('Không thể xuất file Excel. Vui lòng thử lại.');
+    } finally {
+      setExporting(false);
+    }
   }
 
   const totalSalary = summary?.totalSalary || 0;
@@ -339,12 +328,12 @@ export default function SalaryStatsPanel({ isManager = false, employees = [] }) 
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={handleExportCSV}
-              disabled={!buckets.length}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-slate-200 transition cursor-pointer disabled:opacity-40"
+              onClick={handleExportExcel}
+              disabled={!buckets.length || exporting}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-xs font-semibold text-emerald-300 transition cursor-pointer disabled:opacity-40"
             >
-              <Download className="w-3.5 h-3.5 text-[#F3D57A]" />
-              Xuất CSV
+              <Download className={`w-3.5 h-3.5 ${exporting ? 'animate-bounce' : ''}`} />
+              {exporting ? 'Đang xuất Excel...' : 'Xuất Excel (.xlsx)'}
             </button>
             <button
               type="button"
