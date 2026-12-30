@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Crown, Lock, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import LuxuryLoader from '../components/LuxuryLoader';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -90,9 +91,9 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-3.5 rounded-xl gold-btn font-bold text-base active:scale-[0.99] disabled:opacity-60 transition cursor-pointer mt-2"
+              className="w-full py-3.5 rounded-xl gold-btn font-bold text-base active:scale-[0.99] disabled:opacity-75 transition cursor-pointer mt-2"
             >
-              {submitting ? 'Đang xác thực...' : 'Đăng nhập'}
+              {submitting ? <LuxuryLoader compact /> : 'Đăng nhập'}
             </button>
           </form>
         </div>

@@ -34,6 +34,7 @@ import LuxurySelect from '../components/LuxurySelect';
 import FloatingBottomNav from '../components/FloatingBottomNav';
 import SalaryStatsPanel from '../components/SalaryStatsPanel';
 import CaseNotesPanel from '../components/CaseNotesPanel';
+import LuxuryLoader from '../components/LuxuryLoader';
 import { buildVietQRUrl, getBankLabel } from '../utils/vietqr';
 
 export default function ManagerDashboard() {
@@ -81,18 +82,23 @@ export default function ManagerDashboard() {
   });
   const [preview, setPreview] = useState(null);
   const [copiedAcc, setCopiedAcc] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
 
   const loadAll = useCallback(async () => {
-    const [empRes, attRes, comRes, payRes] = await Promise.all([
-      api.get('/employees'),
-      api.get('/attendance', { params: filterEmpId ? { employeeId: filterEmpId } : {} }),
-      api.get('/commissions'),
-      api.get('/payouts'),
-    ]);
-    setEmployees(empRes.data.employees);
-    setSessions(attRes.data.sessions);
-    setCommissions(comRes.data.commissions);
-    setPayouts(payRes.data.payouts);
+    try {
+      const [empRes, attRes, comRes, payRes] = await Promise.all([
+        api.get('/employees'),
+        api.get('/attendance', { params: filterEmpId ? { employeeId: filterEmpId } : {} }),
+        api.get('/commissions'),
+        api.get('/payouts'),
+      ]);
+      setEmployees(empRes.data.employees);
+      setSessions(attRes.data.sessions);
+      setCommissions(comRes.data.commissions);
+      setPayouts(payRes.data.payouts);
+    } finally {
+      setInitialLoading(false);
+    }
   }, [filterEmpId]);
 
   useEffect(() => {
@@ -216,6 +222,10 @@ export default function ManagerDashboard() {
 
   const activeWorkingCount = employees.filter((e) => e.isCheckedIn).length;
   const totalUnpaidPayroll = employees.reduce((sum, e) => sum + (e.unpaidTotal || 0), 0);
+
+  if (initialLoading) {
+    return <LuxuryLoader fullScreen subtext="Đang đồng bộ dữ liệu quản trị" />;
+  }
 
   return (
     <div className="min-h-dvh bg-[#090B10] text-[#F5F2EB] pb-24 sm:pb-8">

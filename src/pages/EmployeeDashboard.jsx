@@ -28,6 +28,7 @@ import LuxurySelect from '../components/LuxurySelect';
 import FloatingBottomNav from '../components/FloatingBottomNav';
 import SalaryStatsPanel from '../components/SalaryStatsPanel';
 import CaseNotesPanel from '../components/CaseNotesPanel';
+import LuxuryLoader from '../components/LuxuryLoader';
 import { VIETNAM_BANKS, getBankLabel } from '../utils/vietqr';
 
 export default function EmployeeDashboard() {
@@ -56,20 +57,25 @@ export default function EmployeeDashboard() {
     email: user.employee?.email || '',
   });
   const [savingBank, setSavingBank] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
 
   const loadData = useCallback(async () => {
-    const [curRes, attRes, comRes, payRes] = await Promise.all([
-      api.get('/attendance/current'),
-      api.get('/attendance'),
-      api.get('/commissions'),
-      api.get('/payouts'),
-    ]);
-    setOpenSession(curRes.data.openSession);
-    setSessions(attRes.data.sessions);
-    setAttendanceSummary(attRes.data.summary);
-    setCommissions(comRes.data.commissions);
-    setCommissionSummary(comRes.data.summary);
-    setPayouts(payRes.data.payouts);
+    try {
+      const [curRes, attRes, comRes, payRes] = await Promise.all([
+        api.get('/attendance/current'),
+        api.get('/attendance'),
+        api.get('/commissions'),
+        api.get('/payouts'),
+      ]);
+      setOpenSession(curRes.data.openSession);
+      setSessions(attRes.data.sessions);
+      setAttendanceSummary(attRes.data.summary);
+      setCommissions(comRes.data.commissions);
+      setCommissionSummary(comRes.data.summary);
+      setPayouts(payRes.data.payouts);
+    } finally {
+      setInitialLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -148,6 +154,10 @@ export default function EmployeeDashboard() {
     { id: 'payouts', label: 'Lương', icon: Receipt },
     { id: 'stats', label: 'Thống kê', icon: BarChart3 },
   ];
+
+  if (initialLoading) {
+    return <LuxuryLoader fullScreen subtext="Đang đồng bộ dữ liệu làm việc" />;
+  }
 
   return (
     <div className="min-h-dvh bg-[#090B10] text-[#F5F2EB] pb-24 sm:pb-8">

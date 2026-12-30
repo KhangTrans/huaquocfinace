@@ -39,6 +39,7 @@ import {
 } from 'lucide-react';
 import api, { formatMinutes, formatVND, todayVN } from '../api/client';
 import LuxurySelect from './LuxurySelect';
+import LuxuryLoader from './LuxuryLoader';
 
 const PERIOD_OPTIONS = [
   { id: 'day', label: 'Theo ngày', unit: 'ngày', spanLabel: '14 ngày' },
@@ -451,9 +452,7 @@ export default function SalaryStatsPanel({ isManager = false, employees = [] }) 
       )}
 
       {loading && !data ? (
-        <div className="rounded-2xl bg-[#10141F] border border-white/10 p-14 text-center text-sm text-slate-400">
-          Đang tổng hợp dữ liệu phân tích tài chính...
-        </div>
+        <LuxuryLoader subtext="Đang tổng hợp báo cáo tài chính" />
       ) : summary ? (
         <>
           {/* 4 Executive KPI Cards with Embedded Recharts Sparklines */}

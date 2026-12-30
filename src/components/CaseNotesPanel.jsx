@@ -28,6 +28,7 @@ import api, {
 } from '../api/client';
 import CameraCaptureModal from './CameraCaptureModal';
 import LuxurySelect from './LuxurySelect';
+import LuxuryLoader from './LuxuryLoader';
 
 function shiftDateYMD(ymd, delta) {
   const [y, m, d] = ymd.split('-').map(Number);
@@ -503,9 +504,7 @@ export default function CaseNotesPanel({
 
       {/* Notes List */}
       {loading ? (
-        <div className="luxury-card rounded-2xl p-8 text-center text-sm text-slate-400">
-          Đang tải danh sách hồ sơ...
-        </div>
+        <LuxuryLoader subtext="Đang tải danh sách hồ sơ" />
       ) : notes.length === 0 ? (
         <div className="luxury-card rounded-2xl p-10 text-center space-y-2">
           <FileText className="w-8 h-8 text-slate-600 mx-auto" />
@@ -968,13 +967,15 @@ export default function CaseNotesPanel({
                 <button
                   type="submit"
                   disabled={saving}
-                  className="flex-1 py-2.5 rounded-xl gold-btn text-xs font-bold cursor-pointer disabled:opacity-50"
+                  className="flex-1 py-2.5 rounded-xl gold-btn text-xs font-bold cursor-pointer disabled:opacity-60"
                 >
-                  {saving
-                    ? 'Đang tải ảnh & lưu...'
-                    : editingNote
-                      ? 'Lưu thay đổi'
-                      : 'Lưu note hồ sơ'}
+                  {saving ? (
+                    <LuxuryLoader compact />
+                  ) : editingNote ? (
+                    'Lưu thay đổi'
+                  ) : (
+                    'Lưu note hồ sơ'
+                  )}
                 </button>
               </div>
             </form>
