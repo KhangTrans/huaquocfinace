@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import {
   Users,
   Clock,
@@ -17,6 +18,7 @@ import {
   Copy,
   Check,
   BarChart3,
+  FileText,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import api, {
@@ -31,11 +33,16 @@ import PhotoPreviewModal from '../components/PhotoPreviewModal';
 import LuxurySelect from '../components/LuxurySelect';
 import FloatingBottomNav from '../components/FloatingBottomNav';
 import SalaryStatsPanel from '../components/SalaryStatsPanel';
+import CaseNotesPanel from '../components/CaseNotesPanel';
 import { buildVietQRUrl, getBankLabel } from '../utils/vietqr';
 
 export default function ManagerDashboard() {
   const { user, logout } = useAuth();
-  const [tab, setTab] = useState('employees');
+  const { tab: routeTab } = useParams();
+  const navigate = useNavigate();
+  const validTabs = ['employees', 'attendance', 'notes', 'commissions', 'payouts', 'stats'];
+  const tab = validTabs.includes(routeTab) ? routeTab : 'employees';
+  const setTab = (nextTab) => navigate(`/manager/${nextTab}`);
   const [employees, setEmployees] = useState([]);
   const [sessions, setSessions] = useState([]);
   const [commissions, setCommissions] = useState([]);
@@ -201,6 +208,7 @@ export default function ManagerDashboard() {
   const navItems = [
     { id: 'employees', label: 'Nhân viên', icon: Users },
     { id: 'attendance', label: 'Chấm công', icon: Clock },
+    { id: 'notes', label: 'Hồ sơ', icon: FileText },
     { id: 'commissions', label: 'Hoa hồng', icon: Gift },
     { id: 'payouts', label: 'Thanh toán', icon: Wallet },
     { id: 'stats', label: 'Thống kê', icon: BarChart3 },
@@ -979,6 +987,15 @@ export default function ManagerDashboard() {
 
         {/* TAB 5: THỐNG KÊ LƯƠNG */}
         {tab === 'stats' && <SalaryStatsPanel isManager employees={employees} />}
+
+        {/* TAB 6: QUẢN LÝ NOTE HỒ SƠ */}
+        {tab === 'notes' && (
+          <CaseNotesPanel
+            isManager
+            employees={employees}
+            onPreviewPhoto={setPreviewPhoto}
+          />
+        )}
       </main>
 
       {/* Mobile Floating Bottom Navigation */}

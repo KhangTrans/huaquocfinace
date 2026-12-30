@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import {
   Clock,
   Wallet,
@@ -11,6 +12,7 @@ import {
   Landmark,
   X,
   BarChart3,
+  FileText,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import api, {
@@ -25,6 +27,7 @@ import PhotoPreviewModal from '../components/PhotoPreviewModal';
 import LuxurySelect from '../components/LuxurySelect';
 import FloatingBottomNav from '../components/FloatingBottomNav';
 import SalaryStatsPanel from '../components/SalaryStatsPanel';
+import CaseNotesPanel from '../components/CaseNotesPanel';
 import { VIETNAM_BANKS, getBankLabel } from '../utils/vietqr';
 
 export default function EmployeeDashboard() {
@@ -35,7 +38,11 @@ export default function EmployeeDashboard() {
   const [commissions, setCommissions] = useState([]);
   const [commissionSummary, setCommissionSummary] = useState({ unpaidAmount: 0 });
   const [payouts, setPayouts] = useState([]);
-  const [tab, setTab] = useState('attendance');
+  const { tab: routeTab } = useParams();
+  const navigate = useNavigate();
+  const validTabs = ['attendance', 'notes', 'commissions', 'payouts', 'stats'];
+  const tab = validTabs.includes(routeTab) ? routeTab : 'attendance';
+  const setTab = (nextTab) => navigate(`/employee/${nextTab}`);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [elapsedSec, setElapsedSec] = useState(0);
@@ -136,6 +143,7 @@ export default function EmployeeDashboard() {
 
   const navItems = [
     { id: 'attendance', label: 'Chấm công', icon: Clock },
+    { id: 'notes', label: 'Hồ sơ', icon: FileText },
     { id: 'commissions', label: 'Hoa hồng', icon: Gift },
     { id: 'payouts', label: 'Lương', icon: Receipt },
     { id: 'stats', label: 'Thống kê', icon: BarChart3 },
@@ -573,6 +581,14 @@ export default function EmployeeDashboard() {
           )}
 
           {tab === 'stats' && <SalaryStatsPanel />}
+
+          {tab === 'notes' && (
+            <CaseNotesPanel
+              openSession={openSession}
+              onGoCheckIn={() => setCameraMode('check-in')}
+              onPreviewPhoto={setPreviewPhoto}
+            />
+          )}
         </section>
       </main>
 
