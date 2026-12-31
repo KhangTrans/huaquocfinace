@@ -45,8 +45,8 @@ export default function LuxuryLoader({
 
   if (fullScreen) {
     return (
-      <div className="min-h-dvh bg-[#0B0E14] flex items-center justify-center p-6">
-        {content}
+      <div className="min-h-dvh app-bg flex items-center justify-center p-6">
+        <div className="luxury-card rounded-2xl px-8 py-7">{content}</div>
       </div>
     );
   }

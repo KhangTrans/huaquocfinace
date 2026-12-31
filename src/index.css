@@ -79,39 +79,216 @@
   outline-offset: 2px;
 }
 
-/* Standard matte surface card */
+/* =====================================================================
+   NỀN CÂY VÀNG TIỀN "HỨA QUỐC" & GIAO DIỆN KÍNH KEM VÀNG ẤM (KHÔNG MÀU ĐEN)
+   ===================================================================== */
+.app-bg {
+  position: relative;
+  background-color: #fdf6e3;
+  background-image: linear-gradient(
+      180deg,
+      rgba(255, 251, 240, 0.24) 0%,
+      rgba(255, 248, 228, 0.18) 50%,
+      rgba(255, 246, 220, 0.28) 100%
+    ),
+    url('/app-bg.jpg');
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+  color: #2b1f0e;
+}
+
+/* Thẻ kính mờ màu kem vàng ấm — trong sáng, không màu đen */
 .luxury-card {
-  background-color: #121620;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  transition: border-color 0.18s ease-out;
+  background-color: rgba(255, 252, 244, 0.84);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(180, 134, 34, 0.28);
+  color: #2b1f0e;
+  box-shadow: 0 8px 28px -14px rgba(105, 72, 16, 0.22);
+  transition: border-color 0.18s ease-out, box-shadow 0.18s ease-out;
 }
 
 .luxury-card:hover {
-  border-color: rgba(255, 255, 255, 0.14);
+  border-color: rgba(180, 134, 34, 0.48);
 }
 
-/* Highlighted financial summary surface — matte slate with subtle brass border, zero sheen */
+/* Thẻ tổng quan tài chính nổi bật — nền kem ánh vàng ấm */
 .black-card {
-  background-color: #151a26;
-  border: 1px solid rgba(212, 175, 55, 0.28);
-  box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.65);
+  background: linear-gradient(
+    135deg,
+    rgba(255, 251, 238, 0.92) 0%,
+    rgba(253, 241, 206, 0.88) 100%
+  );
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(184, 134, 11, 0.42);
+  color: #2b1f0e;
+  box-shadow: 0 12px 32px -14px rgba(120, 82, 16, 0.25);
 }
 
 .luxury-input {
-  background-color: #0c1018;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #f4f4f5;
+  background-color: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(180, 134, 34, 0.34);
+  color: #24190a;
+  color-scheme: light;
   transition: border-color 0.16s ease-out, box-shadow 0.16s ease-out;
 }
 
 .luxury-input::placeholder {
-  color: #94a3b8;
+  color: #8b7355;
 }
 
 .luxury-input:focus {
   outline: none;
-  border-color: #d4af37;
-  box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.2);
+  border-color: #b8860b;
+  box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.25);
+}
+
+/* Chuẩn hóa toàn bộ hộp/chữ bên trong .app-bg & .app-light-surface (portal modals) sang tông kem vàng sáng */
+.app-bg header {
+  background-color: rgba(255, 251, 242, 0.86) !important;
+  border-color: rgba(180, 134, 34, 0.28) !important;
+}
+
+.app-bg .bg-\[\#10141F\],
+.app-bg .bg-\[\#121620\],
+.app-bg .bg-\[\#0E121B\],
+.app-bg .bg-\[\#0B0E14\],
+.app-bg .bg-\[\#090B10\],
+.app-bg .bg-\[\#080A10\],
+.app-bg .bg-\[\#0C1018\],
+.app-bg .bg-\[\#0B0E16\],
+.app-bg .bg-black\/35,
+.app-bg [class*="from-[#131826]"],
+.app-bg [class*="from-[#151B2B]"],
+.app-light-surface {
+  background-image: none !important;
+  background-color: rgba(255, 252, 244, 0.86) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: #2b1f0e;
+}
+
+.app-light-surface .bg-\[\#0E121B\],
+.app-light-surface .bg-\[\#0B0E14\],
+.app-light-surface .bg-\[\#090B10\],
+.app-light-surface .bg-\[\#090B10\]\/80,
+.app-light-surface .bg-\[\#10141F\],
+.app-light-surface .bg-\[\#121620\] {
+  background-color: rgba(253, 245, 224, 0.78) !important;
+}
+
+.app-bg .bg-\[\#090B10\]\/80,
+.app-bg .bg-\[\#090B10\]\/70,
+.app-bg .bg-\[\#080A10\],
+.app-bg .bg-\[\#0B0E14\],
+.app-bg .bg-\[\#0E121B\] {
+  background-color: rgba(252, 243, 220, 0.75) !important;
+}
+
+/* Chữ chính tối ấm dễ đọc trên nền kem sáng */
+.app-bg .text-\[\#F4F4F5\],
+.app-bg .text-\[\#F5F2EB\],
+.app-bg .text-white,
+.app-light-surface .text-\[\#F4F4F5\],
+.app-light-surface .text-\[\#F5F2EB\],
+.app-light-surface .text-white {
+  color: #24190a !important;
+}
+
+/* Giữ chữ trắng trên các nút đỏ/xanh đặc */
+.app-bg .bg-rose-600,
+.app-bg .bg-rose-600\/90,
+.app-light-surface .bg-rose-600 {
+  color: #ffffff !important;
+}
+
+/* Chữ nhấn vàng-nâu hổ phách đậm (WCAG AAA > 7.5:1 trên nền kem sáng — bắt cả biến thể /80, /85, /90) */
+.app-bg [class*="text-[#F9E498]"],
+.app-bg [class*="text-[#F3D57A]"],
+.app-bg [class*="text-[#E6C667]"],
+.app-bg [class*="text-[#D4AF37]"],
+.app-bg [class*="text-[#F5D77F]"],
+.app-bg .gold-text,
+.app-light-surface [class*="text-[#F9E498]"],
+.app-light-surface [class*="text-[#F3D57A]"],
+.app-light-surface [class*="text-[#E6C667]"],
+.app-light-surface [class*="text-[#D4AF37]"],
+.app-light-surface .gold-text {
+  color: #78350f !important;
+}
+
+/* Chữ phụ nâu trầm tương phản cao */
+.app-bg .text-slate-200,
+.app-bg .text-slate-300,
+.app-light-surface .text-slate-200,
+.app-light-surface .text-slate-300 {
+  color: #3f2d18 !important;
+}
+
+.app-bg .text-slate-400,
+.app-bg .text-slate-500,
+.app-light-surface .text-slate-400,
+.app-light-surface .text-slate-500 {
+  color: #5c462c !important;
+}
+
+/* Chữ trạng thái xanh ngọc / hổ phách / đỏ đậm tương phản cao trên nền sáng */
+.app-bg [class*="text-emerald-400"],
+.app-bg [class*="text-emerald-300"],
+.app-light-surface [class*="text-emerald-400"],
+.app-light-surface [class*="text-emerald-300"] {
+  color: #065f46 !important;
+}
+
+.app-bg [class*="text-amber-300"],
+.app-bg [class*="text-amber-200"],
+.app-light-surface [class*="text-amber-300"],
+.app-light-surface [class*="text-amber-200"] {
+  color: #92400e !important;
+}
+
+.app-bg [class*="text-rose-300"],
+.app-bg [class*="text-rose-200"],
+.app-light-surface [class*="text-rose-300"],
+.app-light-surface [class*="text-rose-200"] {
+  color: #9f1239 !important;
+}
+
+/* Viền & nút phụ tông vàng nhạt thay vì border-white */
+.app-bg .border-white\/10,
+.app-bg .border-white\/12,
+.app-bg .border-white\/15,
+.app-bg .border-white\/8,
+.app-bg .border-white\/\[0\.08\],
+.app-bg .border-white\/\[0\.07\],
+.app-bg .border-white\/\[0\.06\],
+.app-light-surface .border-white\/10,
+.app-light-surface .border-white\/12,
+.app-light-surface .border-white\/\[0\.08\],
+.app-light-surface .border-white\/\[0\.07\] {
+  border-color: rgba(180, 134, 34, 0.24) !important;
+}
+
+.app-bg .bg-white\/5,
+.app-bg .bg-white\/\[0\.04\],
+.app-bg .bg-white\/\[0\.05\],
+.app-bg .bg-white\/\[0\.06\],
+.app-light-surface .bg-white\/5,
+.app-light-surface .bg-white\/\[0\.05\] {
+  background-color: rgba(212, 175, 55, 0.12) !important;
+}
+
+.app-bg .bg-white\/10,
+.app-light-surface .bg-white\/10 {
+  background-color: rgba(212, 175, 55, 0.2) !important;
+}
+
+.app-bg .divide-white\/\[0\.05\] > :not(:last-child),
+.app-bg .divide-white\/\[0\.06\] > :not(:last-child),
+.app-bg .divide-white\/\[0\.07\] > :not(:last-child) {
+  border-color: rgba(180, 134, 34, 0.18) !important;
 }
 
 .pb-safe {
@@ -173,6 +350,228 @@
 
 .animate-shutter {
   animation: shutterFlash 0.24s ease-out forwards;
+}
+
+/* Login page: Falling money & perimeter running cat */
+@keyframes moneyFall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: var(--money-opacity, 0.35);
+  }
+  85% {
+    opacity: var(--money-opacity, 0.35);
+  }
+  100% {
+    transform: translate3d(var(--money-drift, 24px), 112vh, 0) rotate(var(--money-rot, 320deg));
+    opacity: 0;
+  }
+}
+
+@keyframes catRunPerimeter {
+  0% {
+    offset-distance: 0%;
+  }
+  100% {
+    offset-distance: 100%;
+  }
+}
+
+@keyframes catBodyBob {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-1.8px) rotate(-1.5deg);
+  }
+}
+
+@keyframes catLegNearFront {
+  0%, 100% {
+    transform: rotate(-28deg);
+  }
+  50% {
+    transform: rotate(30deg);
+  }
+}
+
+@keyframes catLegFarFront {
+  0%, 100% {
+    transform: rotate(24deg);
+  }
+  50% {
+    transform: rotate(-26deg);
+  }
+}
+
+@keyframes catLegNearBack {
+  0%, 100% {
+    transform: rotate(30deg);
+  }
+  50% {
+    transform: rotate(-28deg);
+  }
+}
+
+@keyframes catLegFarBack {
+  0%, 100% {
+    transform: rotate(-24deg);
+  }
+  50% {
+    transform: rotate(26deg);
+  }
+}
+
+@keyframes catTailFlow {
+  0%, 100% {
+    transform: rotate(-10deg);
+  }
+  50% {
+    transform: rotate(14deg);
+  }
+}
+
+.money-drop {
+  animation: moneyFall var(--money-dur, 10s) linear var(--money-delay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+/* Wrapper khung đăng nhập với viền phát sáng đồng bộ theo vị trí con mèo */
+.cat-glow-frame {
+  position: relative;
+  border-radius: 18px;
+  padding: 1.5px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.cat-border-light-layer {
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.cat-border-glow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 150px;
+  height: 44px;
+  background: radial-gradient(
+    ellipse 60% 55% at 65% 50%,
+    rgba(255, 238, 170, 1) 0%,
+    rgba(212, 175, 55, 0.85) 38%,
+    rgba(212, 175, 55, 0.25) 68%,
+    transparent 100%
+  );
+  filter: blur(4px);
+  offset-path: inset(0px round 18px);
+  offset-rotate: auto;
+  animation: catRunPerimeter 10s linear infinite;
+  will-change: offset-distance;
+}
+
+.cat-runner-track {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 30;
+}
+
+.cat-runner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  offset-path: inset(0px round 18px);
+  offset-rotate: auto;
+  animation: catRunPerimeter 10s linear infinite;
+  will-change: offset-distance;
+}
+
+.cat-sprite {
+  position: relative;
+  transform: translateY(-16px);
+  filter: drop-shadow(0 3px 6px rgba(212, 175, 55, 0.35));
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+@keyframes catJump {
+  0% {
+    transform: translateY(0px) scale(1, 1);
+  }
+  18% {
+    transform: translateY(2px) scale(1.08, 0.9);
+  }
+  48% {
+    transform: translateY(-26px) scale(0.95, 1.08) rotate(-8deg);
+  }
+  78% {
+    transform: translateY(-6px) scale(1.03, 0.97) rotate(3deg);
+  }
+  100% {
+    transform: translateY(0px) scale(1, 1);
+  }
+}
+
+@keyframes catMeowPop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 4px) scale(0.8);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(-50%, -10px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -22px) scale(0.95);
+  }
+}
+
+.cat-jump-active {
+  animation: catJump 0.54s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.cat-meow-pop {
+  position: absolute;
+  top: -12px;
+  left: 55%;
+  pointer-events: none;
+  animation: catMeowPop 0.65s ease-out forwards;
+}
+
+.cat-body-bob {
+  animation: catBodyBob 0.34s ease-in-out infinite;
+}
+
+.cat-leg-nf {
+  transform-origin: 36px 23px;
+  animation: catLegNearFront 0.34s ease-in-out infinite;
+}
+
+.cat-leg-ff {
+  transform-origin: 39px 23px;
+  animation: catLegFarFront 0.34s ease-in-out infinite;
+}
+
+.cat-leg-nb {
+  transform-origin: 17px 23px;
+  animation: catLegNearBack 0.34s ease-in-out infinite;
+}
+
+.cat-leg-fb {
+  transform-origin: 20px 23px;
+  animation: catLegFarBack 0.34s ease-in-out infinite;
+}
+
+.cat-tail {
+  transform-origin: 13px 17px;
+  animation: catTailFlow 0.52s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

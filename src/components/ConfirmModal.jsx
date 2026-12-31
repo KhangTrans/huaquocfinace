@@ -41,7 +41,7 @@ export default function ConfirmModal({
         aria-modal="true"
         aria-labelledby="confirm-modal-title"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-2xl bg-[#121620] border border-white/12 shadow-2xl overflow-hidden animate-modal-pop"
+        className="app-light-surface w-full max-w-md rounded-2xl border border-[#B8860B]/35 shadow-2xl overflow-hidden animate-modal-pop"
       >
         <div className="p-5 space-y-3">
           <div className="flex items-start justify-between gap-3">

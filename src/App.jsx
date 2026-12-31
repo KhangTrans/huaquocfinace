@@ -3,6 +3,7 @@ import { useAuth } from './context/AuthContext';
 import LoginPage from './pages/LoginPage';
 import EmployeeDashboard from './pages/EmployeeDashboard';
 import ManagerDashboard from './pages/ManagerDashboard';
+import EmployeeDetailPage from './pages/EmployeeDetailPage';
 import LuxuryLoader from './components/LuxuryLoader';
 
 export default function App() {
@@ -24,6 +25,7 @@ export default function App() {
   if (user.role === 'MANAGER') {
     return (
       <Routes>
+        <Route path="/manager/employees/:employeeId" element={<EmployeeDetailPage />} />
         <Route path="/manager/:tab" element={<ManagerDashboard />} />
         <Route path="*" element={<Navigate to="/manager/employees" replace />} />
       </Routes>

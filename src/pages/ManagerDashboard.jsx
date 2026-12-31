@@ -18,6 +18,7 @@ import {
   Check,
   BarChart3,
   FileText,
+  ChevronRight,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import api, {
@@ -38,6 +39,7 @@ import LuxuryLoader from '../components/LuxuryLoader';
 import ConfirmModal from '../components/ConfirmModal';
 import ToastBanner from '../components/ToastBanner';
 import AdminNotificationBell from '../components/AdminNotificationBell';
+import EmployeeAvatar from '../components/EmployeeAvatar';
 import { buildVietQRUrl, getBankLabel } from '../utils/vietqr';
 
 export default function ManagerDashboard() {
@@ -330,9 +332,9 @@ export default function ManagerDashboard() {
   }
 
   return (
-    <div className="min-h-dvh bg-[#0B0E14] text-[#F4F4F5] pb-28 sm:pb-8">
+    <div className="min-h-dvh app-bg text-[#F4F4F5] pb-28 sm:pb-8">
       {/* Header */}
-      <header className="bg-[#0E121B]/95 backdrop-blur-md border-b border-white/10 sticky top-0 z-20">
+      <header className="bg-[#0E121B]/80 backdrop-blur-md border-b border-white/12 sticky top-0 z-20">
         <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <img
@@ -515,24 +517,37 @@ export default function ManagerDashboard() {
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {employees.map((emp, idx) => (
+              {employees.map((emp) => (
                 <div
                   key={emp.id}
-                  className="luxury-card rounded-2xl p-4 space-y-3 hover:-translate-y-0.5 animate-fade-up"
-                  style={{ animationDelay: `${Math.min(idx * 45, 280)}ms` }}
+                  className="luxury-card rounded-2xl p-4 space-y-3"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="font-bold text-[#F5F2EB]">{emp.fullName}</div>
-                      <div className="text-xs text-slate-400">
-                        @{emp.username} {emp.phone ? `• ${emp.phone}` : ''}
+                  <div className="flex items-start justify-between gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/manager/employees/${emp.id}`)}
+                      className="flex items-center gap-3 min-w-0 text-left group cursor-pointer"
+                    >
+                      <EmployeeAvatar
+                        src={emp.avatar}
+                        name={emp.fullName}
+                        size="md"
+                        online={emp.isCheckedIn}
+                      />
+                      <div className="min-w-0">
+                        <div className="font-bold text-[#F4F4F5] group-hover:text-[#E6C667] transition-colors truncate">
+                          {emp.fullName}
+                        </div>
+                        <div className="text-xs text-slate-400 truncate">
+                          @{emp.username} {emp.phone ? `• ${emp.phone}` : ''}
+                        </div>
+                        {emp.email && (
+                          <div className="text-[11px] text-slate-400 truncate">{emp.email}</div>
+                        )}
                       </div>
-                      {emp.email && (
-                        <div className="text-[11px] text-slate-400 truncate">{emp.email}</div>
-                      )}
-                    </div>
+                    </button>
                     {emp.isCheckedIn ? (
-                      <span className="px-2.5 py-1 rounded-full text-xs bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 font-semibold shrink-0">
+                      <span className="px-2.5 py-1 rounded-full text-xs bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold shrink-0">
                         Đang làm
                       </span>
                     ) : (
@@ -542,51 +557,62 @@ export default function ManagerDashboard() {
                     )}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 rounded-xl bg-black/35 border border-white/5 p-3 text-xs">
+                  <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#0B0E14] border border-white/[0.06] p-3 text-xs">
                     <div>
                       <span className="text-slate-400">Đơn giá / Chu kỳ</span>
-                      <p className="font-semibold text-[#F5F2EB] mt-0.5">
+                      <p className="font-semibold text-[#F4F4F5] mt-0.5 tabular-nums">
                         {formatVND(emp.hourlyRate)}/h •{' '}
                         {emp.defaultPayoutCycle === 'DAILY' ? 'Ngày' : 'Tháng'}
                       </p>
                     </div>
                     <div className="text-right">
                       <span className="text-slate-400">Chưa thanh toán</span>
-                      <p className="font-bold text-[#F3D57A] tabular-nums mt-0.5">
+                      <p className="font-bold text-[#E6C667] tabular-nums mt-0.5">
                         {formatVND(emp.unpaidTotal)}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between pt-1">
-                    <div className="text-xs text-slate-400 space-y-0.5">
-                      <div>
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <div className="text-xs text-slate-400 space-y-0.5 min-w-0">
+                      <div className="truncate">
                         {formatMinutes(emp.unpaidMinutes)} + HH {formatVND(emp.unpaidCommission)}
                       </div>
                       {emp.bankAccountNumber && (
-                        <div className="text-[#D4AF37]/85 font-mono text-[11px]">
+                        <div className="text-[#E6C667]/85 font-mono text-[11px] truncate">
                           {emp.bankCode} • {emp.bankAccountNumber}
                         </div>
                       )}
                     </div>
-                    <button
-                      onClick={() => handleToggleActive(emp)}
-                      className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-medium cursor-pointer ${
-                        emp.isActive
-                          ? 'bg-white/5 text-slate-300 hover:bg-rose-500/15 hover:text-rose-300 border border-white/10'
-                          : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
-                      }`}
-                    >
-                      {emp.isActive ? (
-                        <>
-                          <Lock className="w-3.5 h-3.5" /> Khóa TK
-                        </>
-                      ) : (
-                        <>
-                          <Unlock className="w-3.5 h-3.5" /> Mở khóa
-                        </>
-                      )}
-                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/manager/employees/${emp.id}`)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#D4AF37]/15 hover:bg-[#D4AF37]/25 border border-[#D4AF37]/35 text-xs font-semibold text-[#E6C667] cursor-pointer"
+                      >
+                        Chi tiết
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleActive(emp)}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium cursor-pointer ${
+                          emp.isActive
+                            ? 'bg-white/5 text-slate-300 hover:bg-rose-500/15 hover:text-rose-300 border border-white/10'
+                            : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+                        }`}
+                      >
+                        {emp.isActive ? (
+                          <>
+                            <Lock className="w-3.5 h-3.5" /> Khóa
+                          </>
+                        ) : (
+                          <>
+                            <Unlock className="w-3.5 h-3.5" /> Mở
+                          </>
+                        )}
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}

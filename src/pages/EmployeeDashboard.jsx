@@ -30,6 +30,7 @@ import SalaryStatsPanel from '../components/SalaryStatsPanel';
 import CaseNotesPanel from '../components/CaseNotesPanel';
 import LuxuryLoader from '../components/LuxuryLoader';
 import ToastBanner from '../components/ToastBanner';
+import EmployeeAvatar from '../components/EmployeeAvatar';
 import { VIETNAM_BANKS, getBankLabel } from '../utils/vietqr';
 
 export default function EmployeeDashboard() {
@@ -58,6 +59,7 @@ export default function EmployeeDashboard() {
     email: user.employee?.email || '',
   });
   const [savingBank, setSavingBank] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
 
   const loadData = useCallback(async (force = false) => {
@@ -145,6 +147,45 @@ export default function EmployeeDashboard() {
     }
   }
 
+  async function handleUploadAvatar(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setUploadingAvatar(true);
+    try {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Không thể đọc file ảnh'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('File ảnh không hợp lệ'));
+          img.onload = () => {
+            const maxDim = 480;
+            const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', 0.86));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+      await api.patch('/auth/avatar', { avatar: dataUrl });
+      await refreshUser();
+      setToast({ type: 'success', text: 'Đã cập nhật ảnh đại diện thành công!' });
+    } catch (err) {
+      setToast({
+        type: 'error',
+        text: err.response?.data?.message || err.message || 'Cập nhật ảnh đại diện thất bại',
+      });
+    } finally {
+      setUploadingAvatar(false);
+    }
+  }
+
   const hh = String(Math.floor(elapsedSec / 3600)).padStart(2, '0');
   const mm = String(Math.floor((elapsedSec % 3600) / 60)).padStart(2, '0');
   const ss = String(elapsedSec % 60).padStart(2, '0');
@@ -163,16 +204,33 @@ export default function EmployeeDashboard() {
   }
 
   return (
-    <div className="min-h-dvh bg-[#0B0E14] text-[#F4F4F5] pb-28 sm:pb-8">
+    <div className="min-h-dvh app-bg text-[#F4F4F5] pb-28 sm:pb-8">
       {/* Top Bar */}
-      <header className="bg-[#0E121B]/95 backdrop-blur-md border-b border-white/10 sticky top-0 z-20">
+      <header className="bg-[#0E121B]/80 backdrop-blur-md border-b border-white/12 sticky top-0 z-20">
         <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <img
-              src="/logo.png"
-              alt="Hứa Quốc Finance"
-              className="w-8 h-8 rounded-lg object-cover border border-white/15 shrink-0"
-            />
+            <label
+              title="Bấm để đổi ảnh đại diện"
+              className={`relative cursor-pointer shrink-0 ${
+                uploadingAvatar ? 'opacity-50 pointer-events-none' : ''
+              }`}
+            >
+              <EmployeeAvatar
+                src={user.employee?.avatar}
+                name={user.employee?.fullName || user.username}
+                size="sm"
+                online={Boolean(openSession)}
+              />
+              <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#D4AF37] text-[#0B0E14] flex items-center justify-center border border-[#0E121B]">
+                <Camera className="w-2.5 h-2.5" />
+              </span>
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleUploadAvatar}
+              />
+            </label>
             <div className="min-w-0">
               <h1 className="font-bold text-sm sm:text-base truncate text-[#F4F4F5] leading-tight">
                 {user.employee?.fullName || user.username}

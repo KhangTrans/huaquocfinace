@@ -127,42 +127,47 @@ function ChartTooltip({ active, payload }) {
   if (!b) return null;
 
   return (
-    <div className="rounded-2xl bg-[#0B0F19]/96 backdrop-blur-xl border border-[#D4AF37]/40 shadow-[0_18px_40px_rgba(0,0,0,0.85)] p-3.5 min-w-[215px] text-xs space-y-2">
-      <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-2">
-        <span className="font-semibold text-[#F9E498]">{b.fullLabel}</span>
-        <span className="text-[11px] text-slate-400">{formatMinutes(b.totalMinutes)}</span>
+    <div className="rounded-2xl bg-[#FFFDF7]/96 backdrop-blur-xl border border-[#B8860B]/45 shadow-[0_14px_34px_rgba(92,62,12,0.22)] p-3.5 min-w-[215px] text-xs space-y-2 text-[#24190A]">
+      <div className="flex items-center justify-between gap-3 border-b border-[#B8860B]/20 pb-2">
+        <span className="font-bold text-[#78350F]">{b.fullLabel}</span>
+        <span className="text-[11px] text-[#5C462C]">{formatMinutes(b.totalMinutes)}</span>
       </div>
       <div className="space-y-1.5 tabular-nums">
         <div className="flex items-center justify-between">
-          <span className="inline-flex items-center gap-1.5 text-slate-300">
-            <span className="w-2 h-2 rounded-full bg-emerald-400" />
+          <span className="inline-flex items-center gap-1.5 text-[#3F2D18]">
+            <span className="w-2 h-2 rounded-full bg-emerald-600" />
             Lương giờ
           </span>
-          <span className="font-semibold text-emerald-400">{formatVND(b.hourlyPay)}</span>
+          <span className="font-semibold text-emerald-700">{formatVND(b.hourlyPay)}</span>
         </div>
         <div className="flex items-center justify-between">
-          <span className="inline-flex items-center gap-1.5 text-slate-300">
-            <span className="w-2 h-2 rounded-full bg-[#D4AF37]" />
+          <span className="inline-flex items-center gap-1.5 text-[#3F2D18]">
+            <span className="w-2 h-2 rounded-full bg-[#B8860B]" />
             Hoa hồng
           </span>
-          <span className="font-semibold text-[#F3D57A]">{formatVND(b.commission)}</span>
+          <span className="font-semibold text-[#78350F]">{formatVND(b.commission)}</span>
         </div>
-        <div className="flex items-center justify-between pt-1.5 border-t border-white/10">
-          <span className="font-semibold text-white">Tổng lương</span>
-          <span className="font-bold text-[#F9E498] text-sm">{formatVND(b.totalSalary)}</span>
+        <div className="flex items-center justify-between pt-1.5 border-t border-[#B8860B]/20">
+          <span className="font-semibold text-[#24190A]">Tổng lương</span>
+          <span className="font-bold text-[#78350F] text-sm">{formatVND(b.totalSalary)}</span>
         </div>
-        <div className="flex items-center justify-between text-[11px] text-slate-400">
+        <div className="flex items-center justify-between text-[11px] text-[#5C462C]">
           <span>Đã chi: {formatCompactVND(b.paidAmount)}</span>
-          <span className="text-amber-300">Chờ: {formatCompactVND(b.unpaidAmount)}</span>
+          <span className="text-[#92400E] font-medium">Chờ: {formatCompactVND(b.unpaidAmount)}</span>
         </div>
       </div>
     </div>
   );
 }
 
-export default function SalaryStatsPanel({ isManager = false, employees = [] }) {
+export default function SalaryStatsPanel({
+  isManager = false,
+  employees = [],
+  fixedEmployeeId = '',
+}) {
   const [period, setPeriod] = useState('day');
-  const [employeeId, setEmployeeId] = useState('');
+  const [employeeId, setEmployeeId] = useState(fixedEmployeeId || '');
+  const activeEmployeeId = fixedEmployeeId || employeeId;
   const [anchorDate, setAnchorDate] = useState(todayVN());
   const [chartMode, setChartMode] = useState('composed'); // composed | area | settlement
   const [data, setData] = useState(null);
@@ -178,8 +183,8 @@ export default function SalaryStatsPanel({ isManager = false, employees = [] }) 
   const fetchStats = useCallback(
     async (force = false) => {
       const params = { period, anchorDate };
-      if (isManager && employeeId) {
-        params.employeeId = employeeId;
+      if (isManager && activeEmployeeId) {
+        params.employeeId = activeEmployeeId;
       }
 
       const key = buildCacheKey('/stats/salary', params);
@@ -216,7 +221,7 @@ export default function SalaryStatsPanel({ isManager = false, employees = [] }) 
         setLoading(false);
       }
     },
-    [period, anchorDate, employeeId, isManager]
+    [period, anchorDate, activeEmployeeId, isManager]
   );
 
   useEffect(() => {
@@ -262,8 +267,8 @@ export default function SalaryStatsPanel({ isManager = false, employees = [] }) 
     setError('');
     try {
       const params = { period, anchorDate };
-      if (isManager && employeeId) {
-        params.employeeId = employeeId;
+      if (isManager && activeEmployeeId) {
+        params.employeeId = activeEmployeeId;
       }
       const res = await api.get('/stats/export-excel', {
         params,
@@ -449,7 +454,7 @@ export default function SalaryStatsPanel({ isManager = false, employees = [] }) 
               )}
             </div>
 
-            {isManager && (
+            {isManager && !fixedEmployeeId && (
               <div className="sm:w-56">
                 <LuxurySelect
                   value={employeeId}
@@ -1055,7 +1060,7 @@ export default function SalaryStatsPanel({ isManager = false, employees = [] }) 
           </section>
 
           {/* Manager Employee Comparison: Horizontal BarChart + Ranking Table */}
-          {isManager && !employeeId && byEmployee.length > 0 && (
+          {isManager && !activeEmployeeId && byEmployee.length > 0 && (
             <section className="rounded-2xl bg-[#10141F] border border-white/10 overflow-hidden">
               <div className="px-4 sm:px-5 py-4 border-b border-white/[0.07] flex items-center justify-between gap-2">
                 <div>

@@ -756,7 +756,7 @@ export default function CaseNotesPanel({
               role="dialog"
               aria-modal="true"
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-lg max-h-[90dvh] flex flex-col rounded-2xl bg-[#121620] border border-white/12 shadow-2xl overflow-hidden animate-modal-pop"
+              className="app-light-surface w-full max-w-lg max-h-[90dvh] flex flex-col rounded-2xl border border-[#B8860B]/35 shadow-2xl overflow-hidden animate-modal-pop"
             >
               <div className="shrink-0 bg-[#10141F] px-5 py-4 border-b border-white/10 flex items-center justify-between">
                 <div>
