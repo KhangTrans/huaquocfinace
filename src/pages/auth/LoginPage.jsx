@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Lock, User } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
-import LuxuryLoader from '../components/LuxuryLoader';
+import { useAuth } from '@/context/AuthContext';
+import { LuxuryLoader } from '@/components/ui';
 import {
   FallingMoneyBackground,
   PerimeterRunningCat,
-} from '../components/LoginSceneEffects';
+} from '@/features/auth/LoginSceneEffects';
 
 export default function LoginPage() {
   const { login } = useAuth();

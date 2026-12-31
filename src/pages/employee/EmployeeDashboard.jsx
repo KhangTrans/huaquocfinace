@@ -13,25 +13,26 @@ import {
   BarChart3,
   FileText,
 } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
-import api, {
-  cachedGet,
+import { useAuth } from '@/context/AuthContext';
+import api, { cachedGet, resolveMediaUrl } from '@/services/api';
+import {
   formatDateTimeVN,
   formatMinutes,
   formatTimeVN,
   formatVND,
-  resolveMediaUrl,
-} from '../api/client';
-import SelfieCameraModal from '../components/SelfieCameraModal';
-import PhotoPreviewModal from '../components/PhotoPreviewModal';
-import LuxurySelect from '../components/LuxurySelect';
-import FloatingBottomNav from '../components/FloatingBottomNav';
-import SalaryStatsPanel from '../components/SalaryStatsPanel';
-import CaseNotesPanel from '../components/CaseNotesPanel';
-import LuxuryLoader from '../components/LuxuryLoader';
-import ToastBanner from '../components/ToastBanner';
-import EmployeeAvatar from '../components/EmployeeAvatar';
-import { VIETNAM_BANKS, getBankLabel } from '../utils/vietqr';
+} from '@/utils/formatters';
+import { VIETNAM_BANKS, getBankLabel } from '@/utils/vietqr';
+import { SelfieCameraModal } from '@/components/media';
+import { FloatingBottomNav } from '@/components/layout';
+import {
+  EmployeeAvatar,
+  LuxuryLoader,
+  LuxurySelect,
+  PhotoPreviewModal,
+  ToastBanner,
+} from '@/components/ui';
+import SalaryStatsPanel from '@/features/salary/SalaryStatsPanel';
+import CaseNotesPanel from '@/features/cases/CaseNotesPanel';
 
 export default function EmployeeDashboard() {
   const { user, logout, refreshUser } = useAuth();

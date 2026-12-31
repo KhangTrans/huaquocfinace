@@ -1,4 +1,4 @@
-import { resolveMediaUrl } from '../api/client';
+import { resolveMediaUrl } from '@/services/api';
 
 function getInitials(name = '') {
   const parts = String(name).trim().split(/\s+/).filter(Boolean);

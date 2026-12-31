@@ -20,27 +20,28 @@ import {
   FileText,
   ChevronRight,
 } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
-import api, {
-  cachedGet,
+import { useAuth } from '@/context/AuthContext';
+import api, { cachedGet, resolveMediaUrl } from '@/services/api';
+import {
   formatDateTimeVN,
   formatMinutes,
   formatTimeVN,
   formatVND,
-  resolveMediaUrl,
   todayVN,
-} from '../api/client';
-import PhotoPreviewModal from '../components/PhotoPreviewModal';
-import LuxurySelect from '../components/LuxurySelect';
-import FloatingBottomNav from '../components/FloatingBottomNav';
-import SalaryStatsPanel from '../components/SalaryStatsPanel';
-import CaseNotesPanel from '../components/CaseNotesPanel';
-import LuxuryLoader from '../components/LuxuryLoader';
-import ConfirmModal from '../components/ConfirmModal';
-import ToastBanner from '../components/ToastBanner';
-import AdminNotificationBell from '../components/AdminNotificationBell';
-import EmployeeAvatar from '../components/EmployeeAvatar';
-import { buildVietQRUrl, getBankLabel } from '../utils/vietqr';
+} from '@/utils/formatters';
+import { buildVietQRUrl, getBankLabel } from '@/utils/vietqr';
+import { FloatingBottomNav } from '@/components/layout';
+import {
+  ConfirmModal,
+  EmployeeAvatar,
+  LuxuryLoader,
+  LuxurySelect,
+  PhotoPreviewModal,
+  ToastBanner,
+} from '@/components/ui';
+import SalaryStatsPanel from '@/features/salary/SalaryStatsPanel';
+import CaseNotesPanel from '@/features/cases/CaseNotesPanel';
+import AdminNotificationBell from '@/features/notifications/AdminNotificationBell';
 
 export default function ManagerDashboard() {
   const { user, logout } = useAuth();

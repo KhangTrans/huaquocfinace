@@ -5,7 +5,7 @@ import api, {
   getCachedEntry,
   invalidateCache,
   setCachedEntry,
-} from '../api/client';
+} from '@/services/api';
 
 const AuthContext = createContext(null);
 

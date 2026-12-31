@@ -38,16 +38,9 @@ import {
   Layers,
   Loader2,
 } from 'lucide-react';
-import api, {
-  buildCacheKey,
-  cachedGet,
-  formatMinutes,
-  formatVND,
-  getCachedEntry,
-  todayVN,
-} from '../api/client';
-import LuxurySelect from './LuxurySelect';
-import LuxuryLoader from './LuxuryLoader';
+import api, { buildCacheKey, cachedGet, getCachedEntry } from '@/services/api';
+import { formatMinutes, formatVND, todayVN } from '@/utils/formatters';
+import { LuxuryLoader, LuxurySelect } from '@/components/ui';
 
 const PERIOD_OPTIONS = [
   { id: 'day', label: 'Theo ngày', unit: 'ngày', spanLabel: '14 ngày' },

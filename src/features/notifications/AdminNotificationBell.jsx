@@ -1,12 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bell, LogIn, LogOut, CheckCheck, Radio } from 'lucide-react';
-import {
-  API_BASE,
-  formatDateTimeVN,
-  formatMinutes,
-  formatVND,
-  resolveMediaUrl,
-} from '../api/client';
+import { API_BASE, resolveMediaUrl } from '@/services/api';
+import { formatDateTimeVN, formatMinutes, formatVND } from '@/utils/formatters';
 
 function playSoftChime() {
   try {

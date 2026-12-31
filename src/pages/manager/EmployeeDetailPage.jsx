@@ -21,22 +21,23 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import api, {
-  cachedGet,
+import api, { cachedGet, resolveMediaUrl } from '@/services/api';
+import {
   formatDateTimeVN,
   formatMinutes,
   formatTimeVN,
   formatVND,
-  resolveMediaUrl,
   todayVN,
-} from '../api/client';
-import { buildVietQRUrl, getBankLabel } from '../utils/vietqr';
-import EmployeeAvatar from '../components/EmployeeAvatar';
-import SalaryStatsPanel from '../components/SalaryStatsPanel';
-import LuxuryLoader from '../components/LuxuryLoader';
-import PhotoPreviewModal from '../components/PhotoPreviewModal';
-import ConfirmModal from '../components/ConfirmModal';
-import ToastBanner from '../components/ToastBanner';
+} from '@/utils/formatters';
+import { buildVietQRUrl, getBankLabel } from '@/utils/vietqr';
+import {
+  ConfirmModal,
+  EmployeeAvatar,
+  LuxuryLoader,
+  PhotoPreviewModal,
+  ToastBanner,
+} from '@/components/ui';
+import SalaryStatsPanel from '@/features/salary/SalaryStatsPanel';
 
 function compressAvatarFile(file) {
   return new Promise((resolve, reject) => {
