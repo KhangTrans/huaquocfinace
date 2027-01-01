@@ -25,8 +25,11 @@ import api, { cachedGet, resolveMediaUrl } from '@/services/api';
 import {
   formatDateTimeVN,
   formatMinutes,
+  formatPayoutBadge,
+  formatPayoutCycleLabel,
   formatTimeVN,
   formatVND,
+  getWeekRangeVN,
   todayVN,
 } from '@/utils/formatters';
 import { buildVietQRUrl, getBankLabel } from '@/utils/vietqr';
@@ -38,6 +41,7 @@ import {
   ToastBanner,
 } from '@/components/ui';
 import SalaryStatsPanel from '@/features/salary/SalaryStatsPanel';
+import ManualCheckoutModal from '@/features/attendance/ManualCheckoutModal';
 
 function compressAvatarFile(file) {
   return new Promise((resolve, reject) => {
@@ -74,13 +78,15 @@ export default function EmployeeDetailPage() {
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [previewPhoto, setPreviewPhoto] = useState(null);
   const [confirmState, setConfirmState] = useState(null);
+  const [checkoutTarget, setCheckoutTarget] = useState(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [toast, setToast] = useState(null);
 
   // Modal thanh toán trực tiếp cho nhân viên này
   const [payModalOpen, setPayModalOpen] = useState(false);
   const [payForm, setPayForm] = useState({
-    payoutType: 'MONTHLY',
+    payoutType: 'WEEKLY',
+    payoutScope: 'ATTENDANCE_ONLY',
     date: todayVN(),
     month: todayVN().slice(0, 7),
     adjustment: 0,
@@ -119,6 +125,7 @@ export default function EmployeeDetailPage() {
           params: {
             employeeId,
             payoutType: nextForm.payoutType,
+            payoutScope: nextForm.payoutScope,
             date: nextForm.date,
             month: nextForm.month,
           },
@@ -137,9 +144,9 @@ export default function EmployeeDetailPage() {
   );
 
   function openDirectPayoutModal() {
-    const cycle = detail?.employee?.defaultPayoutCycle === 'DAILY' ? 'DAILY' : 'MONTHLY';
     const initialForm = {
-      payoutType: cycle,
+      payoutType: 'WEEKLY',
+      payoutScope: 'ATTENDANCE_ONLY',
       date: todayVN(),
       month: todayVN().slice(0, 7),
       adjustment: 0,
@@ -174,6 +181,7 @@ export default function EmployeeDetailPage() {
           const res = await api.post('/payouts', {
             employeeId,
             payoutType: payForm.payoutType,
+            payoutScope: payForm.payoutScope,
             date: payForm.date,
             month: payForm.month,
             adjustment: payForm.adjustment,
@@ -275,31 +283,24 @@ export default function EmployeeDetailPage() {
   }
 
   function handleManualCheckout(session) {
-    setConfirmState({
-      title: 'Chốt Check-out thủ công?',
-      description: 'Hệ thống sẽ kết thúc phiên làm việc đang mở này tại thời điểm hiện tại.',
-      confirmLabel: 'Chốt Check-out',
-      variant: 'primary',
-      onConfirm: async () => {
-        setActionBusy(true);
-        try {
-          await api.patch(`/attendance/${session.id}`, {
-            checkOutAt: new Date().toISOString(),
-            note: 'Quản lý chốt check-out thủ công',
-          });
-          setToast({ type: 'success', text: 'Đã chốt Check-out thủ công' });
-          setConfirmState(null);
-          await loadDetail(true);
-        } catch (err) {
-          setToast({
-            type: 'error',
-            text: err.response?.data?.message || 'Chốt Check-out thất bại',
-          });
-        } finally {
-          setActionBusy(false);
-        }
-      },
-    });
+    setCheckoutTarget(session);
+  }
+
+  async function handleConfirmManualCheckout({ sessionId, checkOutAt, note }) {
+    setActionBusy(true);
+    try {
+      await api.patch(`/attendance/${sessionId}`, { checkOutAt, note });
+      setToast({ type: 'success', text: 'Đã chốt Check-out thủ công' });
+      setCheckoutTarget(null);
+      await loadDetail(true);
+    } catch (err) {
+      setToast({
+        type: 'error',
+        text: err.response?.data?.message || 'Chốt Check-out thất bại',
+      });
+    } finally {
+      setActionBusy(false);
+    }
   }
 
   if (loading) {
@@ -427,7 +428,7 @@ export default function EmployeeDetailPage() {
                   {formatVND(employee.hourlyRate)}/giờ
                 </span>
                 <span>
-                  Chu kỳ: {employee.defaultPayoutCycle === 'DAILY' ? 'Trả theo ngày' : 'Trả theo tháng'}
+                  Chu kỳ: {formatPayoutCycleLabel(employee.defaultPayoutCycle)}
                 </span>
                 {employee.phone && (
                   <span className="inline-flex items-center gap-1 text-slate-300">
@@ -761,7 +762,7 @@ export default function EmployeeDetailPage() {
                   <div key={p.id} className="luxury-card rounded-2xl p-3.5 space-y-1.5">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-semibold text-[#E6C667]">
-                        {p.payoutType === 'DAILY' ? 'Lương ngày' : 'Lương tháng'}
+                        {formatPayoutBadge(p)}
                       </span>
                       <span className="text-[11px] text-slate-400">
                         {p.periodStart === p.periodEnd
@@ -824,55 +825,75 @@ export default function EmployeeDetailPage() {
               </div>
 
               <div className="p-5 space-y-4 overflow-y-auto">
-                {/* Chọn kỳ: Theo ngày / Theo tháng */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#0B0E14] border border-white/10">
+                {/* Chọn loại: Lương tuần (giờ công) / Bonus ngày / Tháng */}
+                <div className="space-y-2.5">
+                  <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#0B0E14] border border-white/10">
                     {[
-                      { id: 'DAILY', label: 'Theo ngày' },
-                      { id: 'MONTHLY', label: 'Theo tháng' },
-                    ].map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => {
-                          const next = { ...payForm, payoutType: opt.id };
+                      { payoutType: 'WEEKLY', payoutScope: 'ATTENDANCE_ONLY', label: 'Lương tuần' },
+                      { payoutType: 'DAILY', payoutScope: 'BONUS_ONLY', label: 'Bonus ngày' },
+                      { payoutType: 'MONTHLY', payoutScope: 'ALL', label: 'Gộp tháng' },
+                    ].map((opt) => {
+                      const active =
+                        payForm.payoutType === opt.payoutType &&
+                        payForm.payoutScope === opt.payoutScope;
+                      return (
+                        <button
+                          key={`${opt.payoutType}:${opt.payoutScope}`}
+                          type="button"
+                          onClick={() => {
+                            const next = {
+                              ...payForm,
+                              payoutType: opt.payoutType,
+                              payoutScope: opt.payoutScope,
+                            };
+                            setPayForm(next);
+                            fetchPayPreview(next);
+                          }}
+                          className={`py-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                            active
+                              ? 'bg-[#D4AF37]/20 text-[#E6C667] border border-[#D4AF37]/40'
+                              : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                    {payForm.payoutType === 'MONTHLY' ? (
+                      <input
+                        type="month"
+                        value={payForm.month}
+                        onChange={(e) => {
+                          const next = { ...payForm, month: e.target.value };
                           setPayForm(next);
                           fetchPayPreview(next);
                         }}
-                        className={`py-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                          payForm.payoutType === opt.id
-                            ? 'bg-[#D4AF37]/20 text-[#E6C667] border border-[#D4AF37]/40'
-                            : 'text-slate-400 hover:text-slate-200 border border-transparent'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
+                        className="w-full px-3.5 py-2 rounded-xl luxury-input text-xs"
+                      />
+                    ) : (
+                      <input
+                        type="date"
+                        value={payForm.date}
+                        onChange={(e) => {
+                          const next = { ...payForm, date: e.target.value };
+                          setPayForm(next);
+                          fetchPayPreview(next);
+                        }}
+                        className="w-full px-3.5 py-2 rounded-xl luxury-input text-xs"
+                      />
+                    )}
+                    {payForm.payoutType === 'WEEKLY' && (
+                      <span className="text-[11px] text-slate-400 shrink-0">
+                        T2 → CN:{' '}
+                        <strong className="text-[#E6C667]">
+                          {getWeekRangeVN(payForm.date).start} → {getWeekRangeVN(payForm.date).end}
+                        </strong>
+                      </span>
+                    )}
                   </div>
-
-                  {payForm.payoutType === 'DAILY' ? (
-                    <input
-                      type="date"
-                      value={payForm.date}
-                      onChange={(e) => {
-                        const next = { ...payForm, date: e.target.value };
-                        setPayForm(next);
-                        fetchPayPreview(next);
-                      }}
-                      className="w-full px-3.5 py-2 rounded-xl luxury-input text-xs"
-                    />
-                  ) : (
-                    <input
-                      type="month"
-                      value={payForm.month}
-                      onChange={(e) => {
-                        const next = { ...payForm, month: e.target.value };
-                        setPayForm(next);
-                        fetchPayPreview(next);
-                      }}
-                      className="w-full px-3.5 py-2 rounded-xl luxury-input text-xs"
-                    />
-                  )}
                 </div>
 
                 {loadingPreview ? (
@@ -960,7 +981,11 @@ export default function EmployeeDetailPage() {
                           : `${payPreview.periodStart} den ${payPreview.periodEnd}`;
                       const qrDesc =
                         payForm.note?.trim() ||
-                        `Thanh toan luong ${periodLabel} ${employee.fullName}`;
+                        (payPreview.payoutScope === 'BONUS_ONLY'
+                          ? `Bonus ngay ${periodLabel} ${employee.fullName}`
+                          : payPreview.payoutType === 'WEEKLY'
+                          ? `Luong tuan ${periodLabel} ${employee.fullName}`
+                          : `Thanh toan luong ${periodLabel} ${employee.fullName}`);
                       const qrUrl =
                         employee.bankCode && employee.bankAccountNumber
                           ? buildVietQRUrl({
@@ -1067,6 +1092,14 @@ export default function EmployeeDetailPage() {
         title={previewPhoto?.title}
         subtitle={previewPhoto?.subtitle}
         onClose={() => setPreviewPhoto(null)}
+      />
+
+      <ManualCheckoutModal
+        session={checkoutTarget}
+        employeeName={detail?.employee?.fullName}
+        busy={actionBusy}
+        onCancel={() => setCheckoutTarget(null)}
+        onConfirm={handleConfirmManualCheckout}
       />
 
       <ConfirmModal

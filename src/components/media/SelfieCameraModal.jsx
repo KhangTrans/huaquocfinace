@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Camera, Check, RotateCcw, X, AlertCircle } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Camera, Check, RotateCcw, X, AlertCircle, ShieldCheck } from 'lucide-react';
 
 export default function SelfieCameraModal({ mode, submitting, onCancel, onConfirm }) {
   const videoRef = useRef(null);
@@ -47,8 +48,23 @@ export default function SelfieCameraModal({ mode, submitting, onCancel, onConfir
   };
 
   useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     startCamera();
-    return () => stopCamera();
+
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' && !submitting) {
+        stopCamera();
+        onCancel();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+      stopCamera();
+    };
   }, []);
 
   const handleCapture = () => {
@@ -83,13 +99,17 @@ export default function SelfieCameraModal({ mode, submitting, onCancel, onConfir
     }).format(new Date());
     const label = `${mode === 'check-in' ? 'CHECK-IN' : 'CHECK-OUT'} • ${stamp}`;
 
-    ctx.fillStyle = 'rgba(9, 11, 16, 0.82)';
-    ctx.fillRect(0, height - 38, width, 38);
-    ctx.fillStyle = '#F3D57A';
-    ctx.font = 'bold 13px sans-serif';
-    ctx.fillText(label, 12, height - 14);
+    const grad = ctx.createLinearGradient(0, height - 56, 0, height);
+    grad.addColorStop(0, 'rgba(9, 11, 16, 0)');
+    grad.addColorStop(1, 'rgba(9, 11, 16, 0.88)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, height - 56, width, 56);
 
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+    ctx.fillStyle = '#F3D57A';
+    ctx.font = '600 13px system-ui, -apple-system, sans-serif';
+    ctx.fillText(label, 14, height - 16);
+
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
     setFlashing(true);
     setTimeout(() => setFlashing(false), 260);
     setCapturedPhoto(dataUrl);
@@ -108,100 +128,166 @@ export default function SelfieCameraModal({ mode, submitting, onCancel, onConfir
 
   const isCheckIn = mode === 'check-in';
 
-  return (
-    <div className="fixed inset-0 z-50 bg-[#090B10] sm:bg-black/85 sm:backdrop-blur-md flex flex-col sm:items-center sm:justify-center sm:p-4 animate-backdrop">
-      <div className="flex flex-col h-dvh sm:h-auto w-full sm:max-w-md bg-[#0E121B] sm:rounded-3xl sm:border sm:border-[#D4AF37]/30 sm:shadow-2xl sm:overflow-hidden animate-modal-pop">
-        <div className="px-4 py-3.5 sm:px-5 sm:py-4 flex items-center justify-between text-[#F5F2EB] border-b border-[#D4AF37]/15">
-          <div className="flex items-center gap-2">
-            <Camera className="w-5 h-5 text-[#F3D57A]" />
-            <h3 className="font-semibold text-base sm:text-sm">
-              {isCheckIn ? 'Xác thực Selfie • Vào ca' : 'Xác thực Selfie • Ra ca'}
-            </h3>
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-md flex items-center justify-center p-0 sm:p-4 animate-backdrop"
+      onClick={() => {
+        if (!submitting) handleClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        onClick={(e) => e.stopPropagation()}
+        className="flex flex-col h-dvh sm:h-auto sm:max-h-[92dvh] w-full sm:max-w-[420px] bg-[#0D1119] sm:rounded-3xl sm:border sm:border-white/10 shadow-[0_24px_80px_rgba(0,0,0,0.75)] overflow-hidden animate-modal-pop"
+      >
+        {/* Header */}
+        <div className="shrink-0 px-5 py-4 flex items-center justify-between border-b border-white/[0.08] bg-[#111622]">
+          <div className="flex items-center gap-3 min-w-0">
+            <div
+              className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${
+                isCheckIn
+                  ? 'bg-emerald-500/15 border-emerald-400/30 text-emerald-300'
+                  : 'bg-rose-500/15 border-rose-400/30 text-rose-300'
+              }`}
+            >
+              <Camera className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h3 className="font-bold text-sm text-[#F5F2EB] truncate">
+                  Xác thực Selfie
+                </h3>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wide uppercase ${
+                    isCheckIn
+                      ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/30'
+                      : 'bg-rose-500/15 text-rose-300 border border-rose-400/30'
+                  }`}
+                >
+                  {isCheckIn ? 'Vào ca' : 'Ra ca'}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                Đưa khuôn mặt vào giữa khung hình
+              </p>
+            </div>
           </div>
           <button
+            type="button"
             onClick={handleClose}
             disabled={submitting}
-            className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-slate-300 hover:text-white cursor-pointer"
+            className="w-8 h-8 rounded-full bg-white/[0.07] hover:bg-white/[0.14] border border-white/10 flex items-center justify-center text-slate-300 hover:text-white transition cursor-pointer shrink-0"
+            aria-label="Đóng"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="flex-1 sm:flex-none relative bg-black flex items-center justify-center overflow-hidden sm:aspect-3/4">
-          {flashing && (
-            <div className="pointer-events-none absolute inset-0 z-20 bg-[#FFF8DC] animate-shutter" />
-          )}
-          {cameraError ? (
-            <div className="p-6 text-center text-slate-200 space-y-3 max-w-xs">
-              <AlertCircle className="w-10 h-10 text-[#F3D57A] mx-auto" />
-              <p className="text-sm leading-relaxed">{cameraError}</p>
-              <button
-                onClick={startCamera}
-                className="px-4 py-2 rounded-xl border border-[#D4AF37]/40 text-sm text-[#F3D57A] cursor-pointer"
-              >
-                Thử mở lại camera
-              </button>
-            </div>
-          ) : capturedPhoto ? (
-            <img
-              src={capturedPhoto}
-              alt="Ảnh selfie chấm công"
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <>
-              <video
-                ref={videoRef}
-                playsInline
-                muted
-                className="w-full h-full object-cover -scale-x-100"
-              />
-              <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                <div className="w-56 h-72 rounded-full border-2 border-dashed border-[#F3D57A]/55" />
-              </div>
-              {!cameraReady && (
-                <div className="absolute inset-0 bg-[#090B10]/70 flex items-center justify-center text-sm text-[#F3D57A]">
-                  Đang mở camera...
+        {/* Camera Viewport */}
+        <div className="flex-1 sm:flex-none p-3 sm:p-4 bg-[#090C12] flex items-center justify-center min-h-0">
+          <div className="relative w-full h-full sm:h-auto sm:aspect-[3/4] max-h-[60dvh] rounded-2xl overflow-hidden bg-black border border-white/10 shadow-inner flex items-center justify-center">
+            {flashing && (
+              <div className="pointer-events-none absolute inset-0 z-20 bg-white animate-shutter" />
+            )}
+
+            {cameraError ? (
+              <div className="p-6 text-center text-slate-200 space-y-3 max-w-xs">
+                <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center mx-auto">
+                  <AlertCircle className="w-6 h-6 text-amber-300" />
                 </div>
-              )}
-            </>
-          )}
+                <p className="text-xs sm:text-sm leading-relaxed text-slate-300">{cameraError}</p>
+                <button
+                  type="button"
+                  onClick={startCamera}
+                  className="px-4 py-2 rounded-xl bg-[#D4AF37]/15 hover:bg-[#D4AF37]/25 border border-[#D4AF37]/40 text-xs font-semibold text-[#F3D57A] transition cursor-pointer"
+                >
+                  Thử mở lại camera
+                </button>
+              </div>
+            ) : capturedPhoto ? (
+              <>
+                <img
+                  src={capturedPhoto}
+                  alt="Ảnh selfie chấm công"
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md border border-emerald-400/35 text-[11px] font-semibold text-emerald-300">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  Ảnh đã sẵn sàng
+                </div>
+              </>
+            ) : (
+              <>
+                <video
+                  ref={videoRef}
+                  playsInline
+                  muted
+                  className="w-full h-full object-cover -scale-x-100"
+                />
+
+                {/* Live indicator */}
+                {cameraReady && (
+                  <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-[10px] font-semibold tracking-wider text-white uppercase">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                    Camera trực tiếp
+                  </div>
+                )}
+
+                {/* Khung định vị khuôn mặt */}
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                  <div className="w-48 h-64 sm:w-52 sm:h-68 rounded-[48%] border-2 border-dashed border-[#F3D57A]/70 shadow-[0_0_0_9999px_rgba(9,12,18,0.28)]" />
+                </div>
+
+                {!cameraReady && (
+                  <div className="absolute inset-0 bg-[#090B10]/80 flex flex-col items-center justify-center gap-2 text-xs text-[#F3D57A]">
+                    <div className="w-7 h-7 rounded-full border-2 border-[#F3D57A]/30 border-t-[#F3D57A] animate-spin" />
+                    <span>Đang mở camera...</span>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
         </div>
 
-        <div className="px-5 py-5 pb-safe bg-[#0E121B] space-y-3 border-t border-[#D4AF37]/15">
-          <p className="text-xs text-slate-400 text-center">
-            Chụp ảnh trực tiếp từ camera để xác nhận có mặt
-          </p>
-
+        {/* Footer Actions */}
+        <div className="shrink-0 px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] bg-[#111622] border-t border-white/[0.08] space-y-3">
           {!capturedPhoto ? (
-            <div className="flex items-center justify-center gap-6 pt-1">
-              <button
-                type="button"
-                onClick={handleClose}
-                className="px-5 py-3 rounded-2xl bg-white/10 text-slate-200 text-sm font-medium cursor-pointer"
-              >
-                Hủy
-              </button>
-              <button
-                type="button"
-                onClick={handleCapture}
-                disabled={!cameraReady || Boolean(cameraError)}
-                className="w-16 h-16 rounded-full gold-btn p-1 flex items-center justify-center active:scale-95 disabled:opacity-40 transition cursor-pointer"
-                aria-label="Chụp ảnh"
-              >
-                <span className="w-full h-full rounded-full border-2 border-[#0B0D12] flex items-center justify-center">
-                  <Camera className="w-6 h-6" />
-                </span>
-              </button>
-              <div className="w-[62px]" />
-            </div>
+            <>
+              <div className="flex items-center justify-between gap-4">
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  className="px-4 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-slate-200 text-xs font-semibold transition cursor-pointer min-w-[76px]"
+                >
+                  Hủy
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleCapture}
+                  disabled={!cameraReady || Boolean(cameraError)}
+                  className="w-16 h-16 rounded-full bg-gradient-to-br from-[#F3D57A] via-[#D4AF37] to-[#A67C1E] p-1 flex items-center justify-center shadow-[0_0_24px_rgba(212,175,55,0.4)] hover:brightness-110 active:scale-95 disabled:opacity-40 transition cursor-pointer"
+                  aria-label="Chụp ảnh"
+                >
+                  <span className="w-full h-full rounded-full border-[2.5px] border-[#0D1119] flex items-center justify-center text-[#0D1119]">
+                    <Camera className="w-6 h-6" />
+                  </span>
+                </button>
+
+                <div className="min-w-[76px]" />
+              </div>
+              <p className="text-[11px] text-slate-400 text-center">
+                Chụp ảnh trực tiếp từ camera để xác nhận có mặt
+              </p>
+            </>
           ) : (
             <div className="flex items-center gap-3">
               <button
                 type="button"
                 onClick={handleRetake}
                 disabled={submitting}
-                className="flex-1 inline-flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-white/10 text-slate-200 text-sm font-medium cursor-pointer"
+                className="flex-1 inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/12 text-slate-100 text-sm font-semibold transition cursor-pointer disabled:opacity-50"
               >
                 <RotateCcw className="w-4 h-4" />
                 Chụp lại
@@ -210,13 +296,13 @@ export default function SelfieCameraModal({ mode, submitting, onCancel, onConfir
                 type="button"
                 onClick={() => onConfirm(capturedPhoto)}
                 disabled={submitting}
-                className={`flex-1 inline-flex items-center justify-center gap-2 py-3.5 rounded-2xl text-sm font-bold disabled:opacity-60 cursor-pointer ${
+                className={`flex-[1.25] inline-flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold shadow-lg transition cursor-pointer disabled:opacity-60 ${
                   isCheckIn
-                    ? 'gold-btn'
-                    : 'bg-gradient-to-r from-rose-600 to-rose-700 text-white shadow-lg'
+                    ? 'bg-gradient-to-r from-[#E6C667] to-[#C49A2C] hover:brightness-105 text-[#0B0E14]'
+                    : 'bg-gradient-to-r from-rose-600 to-red-700 hover:brightness-110 text-white'
                 }`}
               >
-                <Check className="w-4 h-4" />
+                <Check className="w-4 h-4 stroke-[2.5]" />
                 {submitting
                   ? 'Đang gửi...'
                   : isCheckIn
@@ -227,6 +313,7 @@ export default function SelfieCameraModal({ mode, submitting, onCancel, onConfir
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

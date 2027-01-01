@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Camera, RefreshCw, Check, X, SwitchCamera, AlertCircle } from 'lucide-react';
 
 export default function CameraCaptureModal({
@@ -105,9 +106,20 @@ export default function CameraCaptureModal({
     onCapture(captured);
   }
 
-  return (
-    <div className="fixed inset-0 z-[60] bg-black/85 backdrop-blur-md flex items-center justify-center p-3 animate-backdrop">
-      <div className="w-full max-w-md rounded-3xl bg-[#10141F] border border-[#D4AF37]/35 overflow-hidden shadow-2xl animate-modal-pop">
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-md flex items-center justify-center p-3 animate-backdrop"
+      onClick={() => {
+        stopCamera();
+        onCancel();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md rounded-3xl bg-[#0D1119] border border-white/10 overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.75)] animate-modal-pop"
+      >
         {/* Header */}
         <div className="px-4 py-3.5 border-b border-white/10 flex items-center justify-between gap-2">
           <div>
@@ -198,6 +210,7 @@ export default function CameraCaptureModal({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

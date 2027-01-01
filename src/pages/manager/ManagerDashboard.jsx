@@ -25,8 +25,11 @@ import api, { cachedGet, resolveMediaUrl } from '@/services/api';
 import {
   formatDateTimeVN,
   formatMinutes,
+  formatPayoutBadge,
+  formatPayoutCycleShort,
   formatTimeVN,
   formatVND,
+  getWeekRangeVN,
   todayVN,
 } from '@/utils/formatters';
 import { buildVietQRUrl, getBankLabel } from '@/utils/vietqr';
@@ -42,6 +45,7 @@ import {
 import SalaryStatsPanel from '@/features/salary/SalaryStatsPanel';
 import CaseNotesPanel from '@/features/cases/CaseNotesPanel';
 import AdminNotificationBell from '@/features/notifications/AdminNotificationBell';
+import ManualCheckoutModal from '@/features/attendance/ManualCheckoutModal';
 
 export default function ManagerDashboard() {
   const { user, logout } = useAuth();
@@ -68,7 +72,7 @@ export default function ManagerDashboard() {
     email: '',
     phone: '',
     hourlyRate: 50000,
-    defaultPayoutCycle: 'MONTHLY',
+    defaultPayoutCycle: 'WEEKLY',
   });
 
   const [comForm, setComForm] = useState({
@@ -82,13 +86,15 @@ export default function ManagerDashboard() {
 
   const [payForm, setPayForm] = useState({
     employeeId: '',
-    payoutType: 'DAILY',
+    payoutType: 'WEEKLY',
+    payoutScope: 'ATTENDANCE_ONLY',
     date: todayVN(),
     month: todayVN().slice(0, 7),
     adjustment: 0,
     note: '',
   });
   const [preview, setPreview] = useState(null);
+  const [checkoutTarget, setCheckoutTarget] = useState(null);
   const [copiedAcc, setCopiedAcc] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
 
@@ -130,7 +136,7 @@ export default function ManagerDashboard() {
         email: '',
         phone: '',
         hourlyRate: 50000,
-        defaultPayoutCycle: 'MONTHLY',
+        defaultPayoutCycle: 'WEEKLY',
       });
       setShowEmpForm(false);
       await loadAll(true);
@@ -175,31 +181,24 @@ export default function ManagerDashboard() {
   }
 
   function handleManualCheckout(session) {
-    setConfirmState({
-      title: 'Chốt Check-out thủ công?',
-      description: `Hệ thống sẽ kết thúc ca làm đang mở của ${session.employee?.fullName || 'nhân viên'} tại thời điểm hiện tại và tính lương giờ tương ứng.`,
-      confirmLabel: 'Chốt Check-out',
-      variant: 'primary',
-      onConfirm: async () => {
-        setActionBusy(true);
-        try {
-          await api.patch(`/attendance/${session.id}`, {
-            checkOutAt: new Date().toISOString(),
-            note: 'Quản lý chốt check-out thủ công',
-          });
-          setToast({ type: 'success', text: 'Đã chốt Check-out thủ công cho nhân viên' });
-          setConfirmState(null);
-          await loadAll(true);
-        } catch (err) {
-          setToast({
-            type: 'error',
-            text: err.response?.data?.message || 'Chốt Check-out thủ công thất bại',
-          });
-        } finally {
-          setActionBusy(false);
-        }
-      },
-    });
+    setCheckoutTarget(session);
+  }
+
+  async function handleConfirmManualCheckout({ sessionId, checkOutAt, note }) {
+    setActionBusy(true);
+    try {
+      await api.patch(`/attendance/${sessionId}`, { checkOutAt, note });
+      setToast({ type: 'success', text: 'Đã chốt Check-out thủ công cho nhân viên' });
+      setCheckoutTarget(null);
+      await loadAll(true);
+    } catch (err) {
+      setToast({
+        type: 'error',
+        text: err.response?.data?.message || 'Chốt Check-out thủ công thất bại',
+      });
+    } finally {
+      setActionBusy(false);
+    }
   }
 
   async function handleCreateCommission(e) {
@@ -255,6 +254,7 @@ export default function ManagerDashboard() {
         params: {
           employeeId: payForm.employeeId,
           payoutType: payForm.payoutType,
+          payoutScope: payForm.payoutScope,
           date: payForm.date,
           month: payForm.month,
         },
@@ -279,10 +279,20 @@ export default function ManagerDashboard() {
         ? preview.periodStart
         : `${preview.periodStart} → ${preview.periodEnd}`;
 
+    const scopeText =
+      preview.payoutScope === 'BONUS_ONLY'
+        ? 'Các khoản bonus trong ngày này sẽ được đánh dấu Đã thanh toán (không ảnh hưởng giờ công tuần).'
+        : preview.payoutScope === 'ATTENDANCE_ONLY'
+        ? 'Các ca chấm công trong tuần này sẽ được đánh dấu Đã thanh toán (không ảnh hưởng bonus ngày).'
+        : 'Các ca chấm công và bonus trong kỳ sẽ được đánh dấu Đã thanh toán.';
+
     setConfirmState({
-      title: 'Xác nhận chốt & chi lương?',
-      description: `Nhân viên: ${preview.employee?.fullName || ''}\nKỳ lương: ${periodText}\nSố tiền thực chi: ${formatVND(finalPay)}\n\nSau khi xác nhận, các ca chấm công và hoa hồng trong kỳ sẽ được đánh dấu Đã thanh toán.`,
-      confirmLabel: 'Xác nhận chi lương',
+      title:
+        preview.payoutScope === 'BONUS_ONLY'
+          ? 'Xác nhận chi Bonus ngày?'
+          : 'Xác nhận chốt & chi lương?',
+      description: `Nhân viên: ${preview.employee?.fullName || ''}\nKỳ: ${periodText}\nSố tiền thực chi: ${formatVND(finalPay)}\n\n${scopeText}`,
+      confirmLabel: preview.payoutScope === 'BONUS_ONLY' ? 'Xác nhận chi bonus' : 'Xác nhận chi lương',
       variant: 'primary',
       onConfirm: async () => {
         setActionBusy(true);
@@ -502,8 +512,9 @@ export default function ManagerDashboard() {
                       value={empForm.defaultPayoutCycle}
                       onChange={(val) => setEmpForm({ ...empForm, defaultPayoutCycle: val })}
                       options={[
-                        { value: 'MONTHLY', label: 'Theo tháng' },
+                        { value: 'WEEKLY', label: 'Theo tuần (T2 - CN)' },
                         { value: 'DAILY', label: 'Theo ngày' },
+                        { value: 'MONTHLY', label: 'Theo tháng' },
                       ]}
                     />
                   </div>
@@ -563,7 +574,7 @@ export default function ManagerDashboard() {
                       <span className="text-slate-400">Đơn giá / Chu kỳ</span>
                       <p className="font-semibold text-[#F4F4F5] mt-0.5 tabular-nums">
                         {formatVND(emp.hourlyRate)}/h •{' '}
-                        {emp.defaultPayoutCycle === 'DAILY' ? 'Ngày' : 'Tháng'}
+                        {formatPayoutCycleShort(emp.defaultPayoutCycle)}
                       </p>
                     </div>
                     <div className="text-right">
@@ -727,7 +738,7 @@ export default function ManagerDashboard() {
                       onClick={() => handleManualCheckout(s)}
                       className="w-full py-2.5 rounded-xl bg-[#D4AF37]/15 hover:bg-[#D4AF37]/25 border border-[#D4AF37]/35 text-[#F3D57A] text-xs font-semibold cursor-pointer"
                     >
-                      Chốt Check-out thủ công ngay
+                      Chốt Check-out thủ công (chọn giờ)
                     </button>
                   )}
                 </div>
@@ -854,9 +865,19 @@ export default function ManagerDashboard() {
         {tab === 'payouts' && (
           <div key="payouts" className="space-y-4 animate-fade-up">
             <div className="luxury-card rounded-2xl p-4 space-y-3">
-              <h2 className="font-bold text-sm text-[#F3D57A]">
-                Chốt & Thanh toán lương (Ngày / Tháng)
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-bold text-sm text-[#F3D57A]">
+                  Chốt Lương Tuần & Trả Bonus Ngày
+                </h2>
+                {payForm.payoutType === 'WEEKLY' && (
+                  <span className="text-xs text-slate-400">
+                    Tuần chọn (T2 → CN):{' '}
+                    <strong className="text-[#F3D57A]">
+                      {getWeekRangeVN(payForm.date).start} → {getWeekRangeVN(payForm.date).end}
+                    </strong>
+                  </span>
+                )}
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 <LuxurySelect
                   value={payForm.employeeId}
@@ -873,33 +894,47 @@ export default function ManagerDashboard() {
                 />
 
                 <LuxurySelect
-                  value={payForm.payoutType}
+                  value={`${payForm.payoutType}:${payForm.payoutScope}`}
                   onChange={(val) => {
-                    setPayForm({ ...payForm, payoutType: val });
+                    const [payoutType, payoutScope] = val.split(':');
+                    setPayForm({ ...payForm, payoutType, payoutScope });
                     setPreview(null);
                   }}
                   options={[
-                    { value: 'DAILY', label: 'Thanh toán theo ngày' },
-                    { value: 'MONTHLY', label: 'Thanh toán theo tháng' },
+                    {
+                      value: 'WEEKLY:ATTENDANCE_ONLY',
+                      label: 'Lương tuần (T2 - CN)',
+                      sublabel: 'Chỉ tính giờ công trong tuần',
+                    },
+                    {
+                      value: 'DAILY:BONUS_ONLY',
+                      label: 'Bonus ngày',
+                      sublabel: 'Chỉ trả bonus đúng ngày chọn',
+                    },
+                    {
+                      value: 'MONTHLY:ALL',
+                      label: 'Chốt gộp theo tháng',
+                      sublabel: 'Gộp giờ công + bonus chưa trả',
+                    },
                   ]}
                 />
 
-                {payForm.payoutType === 'DAILY' ? (
+                {payForm.payoutType === 'MONTHLY' ? (
                   <input
-                    type="date"
-                    value={payForm.date}
+                    type="month"
+                    value={payForm.month}
                     onChange={(e) => {
-                      setPayForm({ ...payForm, date: e.target.value });
+                      setPayForm({ ...payForm, month: e.target.value });
                       setPreview(null);
                     }}
                     className="px-3.5 py-2.5 rounded-xl luxury-input"
                   />
                 ) : (
                   <input
-                    type="month"
-                    value={payForm.month}
+                    type="date"
+                    value={payForm.date}
                     onChange={(e) => {
-                      setPayForm({ ...payForm, month: e.target.value });
+                      setPayForm({ ...payForm, date: e.target.value });
                       setPreview(null);
                     }}
                     className="px-3.5 py-2.5 rounded-xl luxury-input"
@@ -911,7 +946,7 @@ export default function ManagerDashboard() {
                   onClick={handlePreviewPayout}
                   className="py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-[#D4AF37]/30 text-[#F3D57A] text-sm font-semibold cursor-pointer"
                 >
-                  Tính tiền kỳ này
+                  {payForm.payoutScope === 'BONUS_ONLY' ? 'Tính bonus ngày' : 'Tính tiền kỳ này'}
                 </button>
               </div>
 
@@ -991,7 +1026,11 @@ export default function ManagerDashboard() {
                         : `${preview.periodStart} den ${preview.periodEnd}`;
                     const qrDesc =
                       payForm.note?.trim() ||
-                      `Thanh toan luong ${periodLabel} ${empBank?.fullName || ''}`;
+                      (preview.payoutScope === 'BONUS_ONLY'
+                        ? `Bonus ngay ${periodLabel} ${empBank?.fullName || ''}`
+                        : preview.payoutType === 'WEEKLY'
+                        ? `Luong tuan ${periodLabel} ${empBank?.fullName || ''}`
+                        : `Thanh toan luong ${periodLabel} ${empBank?.fullName || ''}`);
                     const qrUrl =
                       empBank?.bankCode && empBank?.bankAccountNumber
                         ? buildVietQRUrl({
@@ -1107,7 +1146,7 @@ export default function ManagerDashboard() {
                         {p.employee.fullName}
                       </span>
                       <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#D4AF37]/15 text-[#F3D57A] border border-[#D4AF37]/30">
-                        {p.payoutType === 'DAILY' ? 'Theo ngày' : 'Theo tháng'}
+                        {formatPayoutBadge(p)}
                       </span>
                     </div>
                     <div className="text-xs text-slate-400">
@@ -1155,6 +1194,13 @@ export default function ManagerDashboard() {
         title={previewPhoto?.title}
         subtitle={previewPhoto?.subtitle}
         onClose={() => setPreviewPhoto(null)}
+      />
+
+      <ManualCheckoutModal
+        session={checkoutTarget}
+        busy={actionBusy}
+        onCancel={() => setCheckoutTarget(null)}
+        onConfirm={handleConfirmManualCheckout}
       />
 
       <ConfirmModal

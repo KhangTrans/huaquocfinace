@@ -18,6 +18,8 @@ import api, { cachedGet, resolveMediaUrl } from '@/services/api';
 import {
   formatDateTimeVN,
   formatMinutes,
+  formatPayoutBadge,
+  formatPayoutCycleLabel,
   formatTimeVN,
   formatVND,
 } from '@/utils/formatters';
@@ -238,7 +240,7 @@ export default function EmployeeDashboard() {
               </h1>
               <p className="text-[11px] text-slate-400">
                 {formatVND(user.employee?.hourlyRate || 50000)}/giờ •{' '}
-                {user.employee?.defaultPayoutCycle === 'DAILY' ? 'Trả theo ngày' : 'Trả theo tháng'}
+                {formatPayoutCycleLabel(user.employee?.defaultPayoutCycle)}
               </p>
             </div>
           </div>
@@ -650,7 +652,7 @@ export default function EmployeeDashboard() {
                   >
                     <div className="flex items-center justify-between">
                       <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#D4AF37]/15 text-[#F3D57A] border border-[#D4AF37]/30">
-                        {p.payoutType === 'DAILY' ? 'Lương ngày' : 'Lương tháng'}
+                        {formatPayoutBadge(p)}
                       </span>
                       <span className="text-xs text-slate-400">
                         {p.periodStart === p.periodEnd
