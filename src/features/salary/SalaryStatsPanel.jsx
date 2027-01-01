@@ -40,7 +40,7 @@ import {
 } from 'lucide-react';
 import api, { buildCacheKey, cachedGet, getCachedEntry } from '@/services/api';
 import { formatMinutes, formatVND, todayVN } from '@/utils/formatters';
-import { LuxuryLoader, LuxurySelect } from '@/components/ui';
+import { LuxuryLoader, LuxurySelect, TopLoadingBar } from '@/components/ui';
 
 const PERIOD_OPTIONS = [
   { id: 'day', label: 'Theo ngày', unit: 'ngày', spanLabel: '14 ngày' },
@@ -120,33 +120,33 @@ function ChartTooltip({ active, payload }) {
   if (!b) return null;
 
   return (
-    <div className="rounded-2xl bg-[#FFFDF7]/96 backdrop-blur-xl border border-[#B8860B]/45 shadow-[0_14px_34px_rgba(92,62,12,0.22)] p-3.5 min-w-[215px] text-xs space-y-2 text-[#24190A]">
-      <div className="flex items-center justify-between gap-3 border-b border-[#B8860B]/20 pb-2">
-        <span className="font-bold text-[#78350F]">{b.fullLabel}</span>
-        <span className="text-[11px] text-[#5C462C]">{formatMinutes(b.totalMinutes)}</span>
+    <div className="rounded-2xl bg-[#24170E]/96 backdrop-blur-xl border border-[#D4AF37]/38 shadow-[10px_16px_38px_rgba(5,2,0,0.82),inset_1px_1px_0_rgba(255,232,175,0.12)] p-3.5 min-w-[215px] text-xs space-y-2 text-[#FAF4E6]">
+      <div className="flex items-center justify-between gap-3 border-b border-[#D4AF37]/20 pb-2">
+        <span className="font-bold text-[#F3D57A]">{b.fullLabel}</span>
+        <span className="text-[11px] text-[#C2B094]">{formatMinutes(b.totalMinutes)}</span>
       </div>
       <div className="space-y-1.5 tabular-nums">
         <div className="flex items-center justify-between">
-          <span className="inline-flex items-center gap-1.5 text-[#3F2D18]">
-            <span className="w-2 h-2 rounded-full bg-emerald-600" />
+          <span className="inline-flex items-center gap-1.5 text-[#E6DAC4]">
+            <span className="w-2 h-2 rounded-full bg-emerald-400" />
             Lương giờ
           </span>
-          <span className="font-semibold text-emerald-700">{formatVND(b.hourlyPay)}</span>
+          <span className="font-semibold text-emerald-400">{formatVND(b.hourlyPay)}</span>
         </div>
         <div className="flex items-center justify-between">
-          <span className="inline-flex items-center gap-1.5 text-[#3F2D18]">
-            <span className="w-2 h-2 rounded-full bg-[#B8860B]" />
+          <span className="inline-flex items-center gap-1.5 text-[#E6DAC4]">
+            <span className="w-2 h-2 rounded-full bg-[#F3D57A]" />
             Hoa hồng
           </span>
-          <span className="font-semibold text-[#78350F]">{formatVND(b.commission)}</span>
+          <span className="font-semibold text-[#F3D57A]">{formatVND(b.commission)}</span>
         </div>
-        <div className="flex items-center justify-between pt-1.5 border-t border-[#B8860B]/20">
-          <span className="font-semibold text-[#24190A]">Tổng lương</span>
-          <span className="font-bold text-[#78350F] text-sm">{formatVND(b.totalSalary)}</span>
+        <div className="flex items-center justify-between pt-1.5 border-t border-[#D4AF37]/20">
+          <span className="font-semibold text-[#FAF4E6]">Tổng lương</span>
+          <span className="font-bold text-[#F3D57A] text-sm">{formatVND(b.totalSalary)}</span>
         </div>
-        <div className="flex items-center justify-between text-[11px] text-[#5C462C]">
+        <div className="flex items-center justify-between text-[11px] text-[#C2B094]">
           <span>Đã chi: {formatCompactVND(b.paidAmount)}</span>
-          <span className="text-[#92400E] font-medium">Chờ: {formatCompactVND(b.unpaidAmount)}</span>
+          <span className="text-amber-300 font-medium">Chờ: {formatCompactVND(b.unpaidAmount)}</span>
         </div>
       </div>
     </div>
@@ -470,10 +470,12 @@ export default function SalaryStatsPanel({
         </div>
       )}
 
+      <TopLoadingBar active={loading && Boolean(data)} label="Đang cập nhật báo cáo..." />
+
       {loading && !data ? (
         <LuxuryLoader subtext="Đang tổng hợp báo cáo tài chính" />
       ) : summary ? (
-        <>
+        <div className={`space-y-4 transition-opacity duration-200 ${loading ? 'opacity-60 pointer-events-none' : ''}`}>
           {/* 4 Executive KPI Cards with Embedded Recharts Sparklines */}
           <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             {/* KPI 1: Tổng quỹ lương */}
@@ -1359,7 +1361,7 @@ export default function SalaryStatsPanel({
               </div>
             )}
           </section>
-        </>
+        </div>
       ) : null}
     </div>
   );

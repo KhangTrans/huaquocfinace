@@ -32,6 +32,7 @@ import {
   LuxurySelect,
   PhotoPreviewModal,
   ToastBanner,
+  TopLoadingBar,
 } from '@/components/ui';
 import SalaryStatsPanel from '@/features/salary/SalaryStatsPanel';
 import CaseNotesPanel from '@/features/cases/CaseNotesPanel';
@@ -64,8 +65,10 @@ export default function EmployeeDashboard() {
   const [savingBank, setSavingBank] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
   const loadData = useCallback(async (force = false) => {
+    setRefreshing(true);
     try {
       const [curRes, attRes, comRes, payRes] = await Promise.all([
         cachedGet('/attendance/current', { ttlMs: 30_000, force }),
@@ -81,6 +84,7 @@ export default function EmployeeDashboard() {
       setPayouts(payRes.data.payouts);
     } finally {
       setInitialLoading(false);
+      setRefreshing(false);
     }
   }, []);
 
@@ -208,6 +212,7 @@ export default function EmployeeDashboard() {
 
   return (
     <div className="min-h-dvh app-bg text-[#F4F4F5] pb-28 sm:pb-8">
+      <TopLoadingBar active={refreshing && !initialLoading} label="Đang đồng bộ dữ liệu..." />
       {/* Top Bar */}
       <header className="bg-[#0E121B]/80 backdrop-blur-md border-b border-white/12 sticky top-0 z-20">
         <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-3">

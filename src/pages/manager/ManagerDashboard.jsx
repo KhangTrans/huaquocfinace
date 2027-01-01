@@ -41,6 +41,7 @@ import {
   LuxurySelect,
   PhotoPreviewModal,
   ToastBanner,
+  TopLoadingBar,
 } from '@/components/ui';
 import SalaryStatsPanel from '@/features/salary/SalaryStatsPanel';
 import CaseNotesPanel from '@/features/cases/CaseNotesPanel';
@@ -93,11 +94,14 @@ export default function ManagerDashboard() {
     note: '',
   });
   const [preview, setPreview] = useState(null);
+  const [loadingPreview, setLoadingPreview] = useState(false);
   const [checkoutTarget, setCheckoutTarget] = useState(null);
   const [copiedAcc, setCopiedAcc] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
   const loadAll = useCallback(async (force = false) => {
+    setRefreshing(true);
     try {
       const attParams = filterEmpId ? { employeeId: filterEmpId } : {};
       const [empRes, attRes, comRes, payRes] = await Promise.all([
@@ -112,6 +116,7 @@ export default function ManagerDashboard() {
       setPayouts(payRes.data.payouts);
     } finally {
       setInitialLoading(false);
+      setRefreshing(false);
     }
   }, [filterEmpId]);
 
@@ -247,7 +252,7 @@ export default function ManagerDashboard() {
       setToast({ type: 'error', text: 'Vui lòng chọn nhân viên để tính lương' });
       return;
     }
-    setActionBusy(true);
+    setLoadingPreview(true);
     try {
       const res = await api.get('/payouts/preview', {
         params: {
@@ -261,7 +266,7 @@ export default function ManagerDashboard() {
     } catch (err) {
       setToast({ type: 'error', text: err.response?.data?.message || 'Không thể tính phiếu lương' });
     } finally {
-      setActionBusy(false);
+      setLoadingPreview(false);
     }
   }
 
@@ -332,6 +337,7 @@ export default function ManagerDashboard() {
 
   return (
     <div className="min-h-dvh app-bg text-[#F4F4F5] pb-28 sm:pb-8">
+      <TopLoadingBar active={refreshing && !initialLoading} label="Đang tải dữ liệu..." />
       {/* Header */}
       <header className="bg-[#0E121B]/80 backdrop-blur-md border-b border-white/12 sticky top-0 z-20">
         <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
@@ -502,9 +508,10 @@ export default function ManagerDashboard() {
                 </div>
                 <button
                   type="submit"
-                  className="w-full py-3 rounded-xl gold-btn text-sm font-bold cursor-pointer"
+                  disabled={actionBusy}
+                  className="w-full py-3 rounded-xl gold-btn text-sm font-bold cursor-pointer disabled:opacity-60"
                 >
-                  Lưu & cấp tài khoản
+                  {actionBusy ? <LuxuryLoader compact text="Đang lưu" /> : 'Lưu & cấp tài khoản'}
                 </button>
               </form>
             )}
@@ -787,9 +794,10 @@ export default function ManagerDashboard() {
                 </div>
                 <button
                   type="submit"
-                  className="w-full py-3 rounded-xl gold-btn text-sm font-bold cursor-pointer"
+                  disabled={actionBusy}
+                  className="w-full py-3 rounded-xl gold-btn text-sm font-bold cursor-pointer disabled:opacity-60"
                 >
-                  Lưu hoa hồng
+                  {actionBusy ? <LuxuryLoader compact text="Đang lưu" /> : 'Lưu hoa hồng'}
                 </button>
               </form>
             )}
@@ -885,13 +893,16 @@ export default function ManagerDashboard() {
                 <button
                   type="button"
                   onClick={handlePreviewPayout}
-                  className="py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-[#D4AF37]/30 text-[#F3D57A] text-sm font-semibold cursor-pointer"
+                  disabled={loadingPreview}
+                  className="py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-[#D4AF37]/30 text-[#F3D57A] text-sm font-semibold cursor-pointer disabled:opacity-60"
                 >
-                  Tính lương tuần này
+                  {loadingPreview ? <LuxuryLoader compact text="Đang tính" /> : 'Tính lương tuần này'}
                 </button>
               </div>
 
-              {preview && (
+              {loadingPreview ? (
+                <LuxuryLoader subtext="Đang tính toán phiếu lương tuần" />
+              ) : preview ? (
                 <div className="black-card rounded-2xl p-4 space-y-3 animate-fade-up">
                   {preview.openSessionsCount > 0 && (
                     <div className="rounded-xl bg-amber-500/15 border border-amber-400/30 px-3 py-2 text-xs text-amber-200">
@@ -1062,7 +1073,7 @@ export default function ManagerDashboard() {
                     );
                   })()}
                 </div>
-              )}
+              ) : null}
             </div>
 
             <h3 className="text-xs uppercase tracking-widest font-semibold text-[#D4AF37]/80 px-1">

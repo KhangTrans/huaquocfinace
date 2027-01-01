@@ -1,3 +1,21 @@
+export function TopLoadingBar({ active = false, label = 'Đang tải dữ liệu...' }) {
+  if (!active) return null;
+
+  return (
+    <div className="fixed top-0 left-0 right-0 z-[90] pointer-events-none">
+      <div className="h-[3px] w-full bg-[#D4AF37]/15 overflow-hidden">
+        <div className="h-full w-2/5 bg-gradient-to-r from-transparent via-[#F3D57A] to-transparent animate-loading-bar" />
+      </div>
+      <div className="flex justify-center mt-2">
+        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#1C130C]/92 backdrop-blur-md border border-[#D4AF37]/35 shadow-lg text-[11px] font-semibold text-[#F3D57A]">
+          <span className="w-3 h-3 rounded-full border-2 border-[#F3D57A]/25 border-t-[#F3D57A] animate-spin shrink-0" />
+          <span>{label}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function LuxuryLoader({
   fullScreen = false,
   compact = false,

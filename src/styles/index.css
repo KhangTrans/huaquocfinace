@@ -58,20 +58,35 @@
   color: #e6c667;
 }
 
-/* Primary CTA — solid matte brass, smooth ease-out, zero infinite shimmer */
+/* Primary CTA — Soft UI matte brass button with tactile elevation */
 .gold-btn {
-  background-color: #d4af37;
-  color: #0b0e14;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.28);
-  transition: background-color 0.16s ease-out, transform 0.14s ease-out;
+  background: linear-gradient(145deg, #e5c465 0%, #cfa434 100%);
+  color: #160f08;
+  box-shadow:
+    0 8px 20px -6px rgba(212, 175, 55, 0.45),
+    0 2px 6px rgba(0, 0, 0, 0.35),
+    inset 0 1px 1px rgba(255, 248, 220, 0.55),
+    inset 0 -2px 4px rgba(130, 88, 10, 0.28);
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.18s ease-out,
+    filter 0.16s ease-out;
 }
 
 .gold-btn:hover {
-  background-color: #e2c15a;
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow:
+    0 12px 26px -6px rgba(212, 175, 55, 0.55),
+    0 4px 10px rgba(0, 0, 0, 0.38),
+    inset 0 1px 1px rgba(255, 250, 230, 0.65),
+    inset 0 -2px 4px rgba(130, 88, 10, 0.24);
 }
 
 .gold-btn:active {
-  transform: scale(0.985);
+  transform: translateY(0.5px) scale(0.985);
+  box-shadow:
+    0 3px 10px -4px rgba(212, 175, 55, 0.35),
+    inset 0 2px 6px rgba(90, 58, 6, 0.45);
 }
 
 .gold-btn:focus-visible {
@@ -80,75 +95,108 @@
 }
 
 /* =====================================================================
-   NỀN CÂY VÀNG TIỀN "HỨA QUỐC" & GIAO DIỆN KÍNH KEM VÀNG ẤM (KHÔNG MÀU ĐEN)
+   NỀN CÂY VÀNG TIỀN "HỨA QUỐC" & SOFT UI GỖ NÂU TRẦM KÍNH MỜ ÁNH VÀNG KIM
    ===================================================================== */
 .app-bg {
   position: relative;
-  background-color: #fdf6e3;
+  background-color: #1c130c;
   background-image: linear-gradient(
       180deg,
-      rgba(255, 251, 240, 0.24) 0%,
-      rgba(255, 248, 228, 0.18) 50%,
-      rgba(255, 246, 220, 0.28) 100%
+      rgba(26, 17, 10, 0.30) 0%,
+      rgba(24, 15, 9, 0.22) 50%,
+      rgba(22, 14, 8, 0.40) 100%
     ),
     url('/app-bg.jpg');
   background-size: cover;
   background-position: center;
   background-attachment: fixed;
-  color: #2b1f0e;
+  color: #f7f1e3;
 }
 
-/* Thẻ kính mờ màu kem vàng ấm — trong sáng, không màu đen */
+/* Soft UI Card — nổi êm đa tầng (dual soft shadow + top warm highlight) */
 .luxury-card {
-  background-color: rgba(255, 252, 244, 0.84);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(180, 134, 34, 0.28);
-  color: #2b1f0e;
-  box-shadow: 0 8px 28px -14px rgba(105, 72, 16, 0.22);
-  transition: border-color 0.18s ease-out, box-shadow 0.18s ease-out;
+  background: linear-gradient(
+    145deg,
+    rgba(46, 31, 20, 0.82) 0%,
+    rgba(30, 19, 12, 0.84) 100%
+  );
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(226, 186, 86, 0.22);
+  color: #f7f1e3;
+  box-shadow:
+    10px 14px 32px -10px rgba(7, 3, 1, 0.68),
+    -4px -4px 18px -8px rgba(255, 224, 150, 0.08),
+    inset 1px 1px 0 rgba(255, 236, 188, 0.14),
+    inset -1px -1px 0 rgba(10, 5, 2, 0.42);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s ease-out,
+    box-shadow 0.2s ease-out;
 }
 
 .luxury-card:hover {
-  border-color: rgba(180, 134, 34, 0.48);
+  border-color: rgba(235, 198, 102, 0.38);
+  box-shadow:
+    12px 18px 38px -10px rgba(7, 3, 1, 0.74),
+    -4px -4px 20px -6px rgba(255, 224, 150, 0.12),
+    inset 1px 1px 0 rgba(255, 238, 196, 0.18),
+    inset -1px -1px 0 rgba(10, 5, 2, 0.46);
 }
 
-/* Thẻ tổng quan tài chính nổi bật — nền kem ánh vàng ấm */
+/* Soft UI Hero Card — thẻ tổng quan tài chính nổi bật với độ sâu êm */
 .black-card {
   background: linear-gradient(
-    135deg,
-    rgba(255, 251, 238, 0.92) 0%,
-    rgba(253, 241, 206, 0.88) 100%
+    145deg,
+    rgba(58, 38, 22, 0.88) 0%,
+    rgba(31, 20, 12, 0.92) 100%
   );
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(184, 134, 11, 0.42);
-  color: #2b1f0e;
-  box-shadow: 0 12px 32px -14px rgba(120, 82, 16, 0.25);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(230, 190, 88, 0.34);
+  color: #f7f1e3;
+  box-shadow:
+    14px 18px 40px -12px rgba(6, 3, 1, 0.75),
+    -6px -6px 22px -8px rgba(243, 213, 122, 0.10),
+    inset 1px 1px 1px rgba(255, 236, 185, 0.18),
+    inset -2px -2px 6px rgba(10, 5, 2, 0.45);
 }
 
+/* Soft UI Debossed Input — hiệu ứng lõm nhẹ vào bề mặt */
 .luxury-input {
-  background-color: rgba(255, 255, 255, 0.88);
-  border: 1px solid rgba(180, 134, 34, 0.34);
-  color: #24190a;
-  color-scheme: light;
-  transition: border-color 0.16s ease-out, box-shadow 0.16s ease-out;
+  background-color: rgba(18, 11, 7, 0.72);
+  border: 1px solid rgba(218, 175, 68, 0.22);
+  color: #faf4e6;
+  color-scheme: dark;
+  box-shadow:
+    inset 2px 3px 8px rgba(6, 3, 1, 0.62),
+    inset -1px -1px 0 rgba(255, 228, 165, 0.08);
+  transition: border-color 0.18s ease-out, box-shadow 0.18s ease-out, background-color 0.18s ease-out;
 }
 
 .luxury-input::placeholder {
-  color: #8b7355;
+  color: #b8a386;
 }
 
 .luxury-input:focus {
   outline: none;
-  border-color: #b8860b;
-  box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.25);
+  background-color: rgba(22, 14, 9, 0.84);
+  border-color: rgba(235, 198, 102, 0.65);
+  box-shadow:
+    inset 2px 3px 8px rgba(6, 3, 1, 0.55),
+    0 0 0 3px rgba(218, 175, 68, 0.22);
 }
 
-/* Chuẩn hóa toàn bộ hộp/chữ bên trong .app-bg & .app-light-surface (portal modals) sang tông kem vàng sáng */
+/* Soft UI Header & bề mặt phụ */
 .app-bg header {
-  background-color: rgba(255, 251, 242, 0.86) !important;
-  border-color: rgba(180, 134, 34, 0.28) !important;
+  background: linear-gradient(
+    180deg,
+    rgba(38, 25, 16, 0.88) 0%,
+    rgba(26, 17, 11, 0.86) 100%
+  ) !important;
+  border-color: rgba(218, 175, 68, 0.24) !important;
+  box-shadow:
+    0 10px 30px -12px rgba(6, 3, 1, 0.65),
+    inset 0 -1px 0 rgba(255, 232, 175, 0.08);
 }
 
 .app-bg .bg-\[\#10141F\],
@@ -163,38 +211,47 @@
 .app-bg [class*="from-[#131826]"],
 .app-bg [class*="from-[#151B2B]"],
 .app-light-surface {
-  background-image: none !important;
-  background-color: rgba(255, 252, 244, 0.86) !important;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  color: #2b1f0e;
+  background-image: linear-gradient(
+    145deg,
+    rgba(44, 29, 19, 0.88) 0%,
+    rgba(28, 18, 11, 0.90) 100%
+  ) !important;
+  background-color: rgba(34, 22, 14, 0.88) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  color: #f7f1e3;
+  box-shadow:
+    10px 14px 32px -10px rgba(7, 3, 1, 0.68),
+    inset 1px 1px 0 rgba(255, 234, 182, 0.12);
 }
 
+/* Các khối con lồng bên trong — hiệu ứng Soft Inset lõm nhẹ */
 .app-light-surface .bg-\[\#0E121B\],
 .app-light-surface .bg-\[\#0B0E14\],
 .app-light-surface .bg-\[\#090B10\],
 .app-light-surface .bg-\[\#090B10\]\/80,
 .app-light-surface .bg-\[\#10141F\],
-.app-light-surface .bg-\[\#121620\] {
-  background-color: rgba(253, 245, 224, 0.78) !important;
-}
-
+.app-light-surface .bg-\[\#121620\],
 .app-bg .bg-\[\#090B10\]\/80,
 .app-bg .bg-\[\#090B10\]\/70,
 .app-bg .bg-\[\#080A10\],
 .app-bg .bg-\[\#0B0E14\],
 .app-bg .bg-\[\#0E121B\] {
-  background-color: rgba(252, 243, 220, 0.75) !important;
+  background-image: none !important;
+  background-color: rgba(18, 11, 7, 0.68) !important;
+  box-shadow:
+    inset 2px 3px 8px rgba(6, 3, 1, 0.55),
+    inset -1px -1px 0 rgba(255, 228, 165, 0.07) !important;
 }
 
-/* Chữ chính tối ấm dễ đọc trên nền kem sáng */
+/* Chữ chính trắng kem ấm rõ nét trên nền gỗ nâu trầm */
 .app-bg .text-\[\#F4F4F5\],
 .app-bg .text-\[\#F5F2EB\],
 .app-bg .text-white,
 .app-light-surface .text-\[\#F4F4F5\],
 .app-light-surface .text-\[\#F5F2EB\],
 .app-light-surface .text-white {
-  color: #24190a !important;
+  color: #faf4e6 !important;
 }
 
 /* Giữ chữ trắng trên các nút đỏ/xanh đặc */
@@ -204,7 +261,7 @@
   color: #ffffff !important;
 }
 
-/* Chữ nhấn vàng-nâu hổ phách đậm (WCAG AAA > 7.5:1 trên nền kem sáng — bắt cả biến thể /80, /85, /90) */
+/* Chữ nhấn vàng kim sáng nổi bật trên nền gỗ trầm */
 .app-bg [class*="text-[#F9E498]"],
 .app-bg [class*="text-[#F3D57A]"],
 .app-bg [class*="text-[#E6C667]"],
@@ -216,47 +273,47 @@
 .app-light-surface [class*="text-[#E6C667]"],
 .app-light-surface [class*="text-[#D4AF37]"],
 .app-light-surface .gold-text {
-  color: #78350f !important;
+  color: #f3d57a !important;
 }
 
-/* Chữ phụ nâu trầm tương phản cao */
+/* Chữ phụ kem cát dễ đọc */
 .app-bg .text-slate-200,
 .app-bg .text-slate-300,
 .app-light-surface .text-slate-200,
 .app-light-surface .text-slate-300 {
-  color: #3f2d18 !important;
+  color: #e6dac4 !important;
 }
 
 .app-bg .text-slate-400,
 .app-bg .text-slate-500,
 .app-light-surface .text-slate-400,
 .app-light-surface .text-slate-500 {
-  color: #5c462c !important;
+  color: #c2b094 !important;
 }
 
-/* Chữ trạng thái xanh ngọc / hổ phách / đỏ đậm tương phản cao trên nền sáng */
+/* Chữ trạng thái xanh ngọc / hổ phách / đỏ hồng sáng tương phản cao trên nền gỗ trầm */
 .app-bg [class*="text-emerald-400"],
 .app-bg [class*="text-emerald-300"],
 .app-light-surface [class*="text-emerald-400"],
 .app-light-surface [class*="text-emerald-300"] {
-  color: #065f46 !important;
+  color: #4ade80 !important;
 }
 
 .app-bg [class*="text-amber-300"],
 .app-bg [class*="text-amber-200"],
 .app-light-surface [class*="text-amber-300"],
 .app-light-surface [class*="text-amber-200"] {
-  color: #92400e !important;
+  color: #fcd34d !important;
 }
 
 .app-bg [class*="text-rose-300"],
 .app-bg [class*="text-rose-200"],
 .app-light-surface [class*="text-rose-300"],
 .app-light-surface [class*="text-rose-200"] {
-  color: #9f1239 !important;
+  color: #fda4af !important;
 }
 
-/* Viền & nút phụ tông vàng nhạt thay vì border-white */
+/* Viền & nút phụ ánh đồng vàng tinh tế */
 .app-bg .border-white\/10,
 .app-bg .border-white\/12,
 .app-bg .border-white\/15,
@@ -268,7 +325,7 @@
 .app-light-surface .border-white\/12,
 .app-light-surface .border-white\/\[0\.08\],
 .app-light-surface .border-white\/\[0\.07\] {
-  border-color: rgba(180, 134, 34, 0.24) !important;
+  border-color: rgba(218, 175, 68, 0.22) !important;
 }
 
 .app-bg .bg-white\/5,
@@ -277,18 +334,18 @@
 .app-bg .bg-white\/\[0\.06\],
 .app-light-surface .bg-white\/5,
 .app-light-surface .bg-white\/\[0\.05\] {
-  background-color: rgba(212, 175, 55, 0.12) !important;
+  background-color: rgba(218, 175, 68, 0.10) !important;
 }
 
 .app-bg .bg-white\/10,
 .app-light-surface .bg-white\/10 {
-  background-color: rgba(212, 175, 55, 0.2) !important;
+  background-color: rgba(218, 175, 68, 0.18) !important;
 }
 
 .app-bg .divide-white\/\[0\.05\] > :not(:last-child),
 .app-bg .divide-white\/\[0\.06\] > :not(:last-child),
 .app-bg .divide-white\/\[0\.07\] > :not(:last-child) {
-  border-color: rgba(180, 134, 34, 0.18) !important;
+  border-color: rgba(218, 175, 68, 0.16) !important;
 }
 
 .pb-safe {
@@ -346,6 +403,19 @@
 
 .animate-backdrop {
   animation: backdropFade 0.16s ease-out both;
+}
+
+@keyframes loadingBarSlide {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+.animate-loading-bar {
+  animation: loadingBarSlide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 .animate-shutter {

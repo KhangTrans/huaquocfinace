@@ -59,14 +59,14 @@ export default function LuxurySelect({
         type="button"
         onClick={() => setOpen((v) => !v)}
         className={`w-full px-3.5 py-2.5 rounded-xl luxury-input flex items-center justify-between gap-2 text-left cursor-pointer ${
-          open ? 'border-[#B8860B] ring-2 ring-[#D4AF37]/25' : ''
+          open ? 'border-[#E6C667]/70 ring-2 ring-[#D4AF37]/25' : ''
         }`}
       >
-        <span className={`truncate ${selected ? 'text-[#24190A] font-medium' : 'text-[#8B7355]'}`}>
+        <span className={`truncate ${selected ? 'text-[#FAF4E6] font-medium' : 'text-[#B8A386]'}`}>
           {selected ? selected.label : placeholder}
         </span>
         <ChevronDown
-          className={`w-4 h-4 text-[#78350F] shrink-0 transition-transform duration-200 ${
+          className={`w-4 h-4 text-[#E6C667] shrink-0 transition-transform duration-200 ${
             open ? 'rotate-180' : ''
           }`}
         />
@@ -83,11 +83,11 @@ export default function LuxurySelect({
               left: menuRect.left,
               width: menuRect.width,
             }}
-            className="z-[80] rounded-2xl bg-[#FFFDF7]/98 backdrop-blur-md border border-[#B8860B]/40 shadow-[0_18px_44px_-10px_rgba(92,62,12,0.32)] overflow-hidden animate-modal-pop"
+            className="z-[80] rounded-2xl bg-[#24170E]/96 backdrop-blur-xl border border-[#D4AF37]/32 shadow-[10px_18px_42px_-10px_rgba(5,2,0,0.82),inset_1px_1px_0_rgba(255,232,175,0.12)] overflow-hidden animate-modal-pop"
           >
             <div className="max-h-60 overflow-y-auto p-1.5 space-y-0.5">
               {options.length === 0 ? (
-                <div className="px-3 py-3 text-xs text-[#786144] text-center">
+                <div className="px-3 py-3 text-xs text-[#C2B094] text-center">
                   Không có lựa chọn
                 </div>
               ) : (
@@ -103,17 +103,17 @@ export default function LuxurySelect({
                       }}
                       className={`w-full px-3 py-2.5 rounded-xl flex items-center justify-between gap-2 text-left text-sm transition cursor-pointer ${
                         isSelected
-                          ? 'bg-[#D4AF37]/25 text-[#78350F] font-semibold'
-                          : 'text-[#24190A] hover:bg-[#D4AF37]/12'
+                          ? 'bg-[#D4AF37]/20 text-[#F3D57A] font-semibold border border-[#D4AF37]/30'
+                          : 'text-[#F5EFE2] hover:bg-[#D4AF37]/12 border border-transparent'
                       }`}
                     >
                       <div className="min-w-0">
                         <div className="truncate">{opt.label}</div>
                         {opt.sublabel && (
-                          <div className="text-[11px] text-[#5C462C] truncate">{opt.sublabel}</div>
+                          <div className="text-[11px] text-[#C2B094] truncate">{opt.sublabel}</div>
                         )}
                       </div>
-                      {isSelected && <Check className="w-4 h-4 text-[#78350F] shrink-0" />}
+                      {isSelected && <Check className="w-4 h-4 text-[#F3D57A] shrink-0" />}
                     </button>
                   );
                 })
