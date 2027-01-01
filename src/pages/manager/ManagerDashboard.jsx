@@ -87,7 +87,6 @@ export default function ManagerDashboard() {
   const [payForm, setPayForm] = useState({
     employeeId: '',
     payoutType: 'WEEKLY',
-    payoutScope: 'ATTENDANCE_ONLY',
     date: todayVN(),
     month: todayVN().slice(0, 7),
     adjustment: 0,
@@ -254,7 +253,6 @@ export default function ManagerDashboard() {
         params: {
           employeeId: payForm.employeeId,
           payoutType: payForm.payoutType,
-          payoutScope: payForm.payoutScope,
           date: payForm.date,
           month: payForm.month,
         },
@@ -279,20 +277,10 @@ export default function ManagerDashboard() {
         ? preview.periodStart
         : `${preview.periodStart} → ${preview.periodEnd}`;
 
-    const scopeText =
-      preview.payoutScope === 'BONUS_ONLY'
-        ? 'Các khoản bonus trong ngày này sẽ được đánh dấu Đã thanh toán (không ảnh hưởng giờ công tuần).'
-        : preview.payoutScope === 'ATTENDANCE_ONLY'
-        ? 'Các ca chấm công trong tuần này sẽ được đánh dấu Đã thanh toán (không ảnh hưởng bonus ngày).'
-        : 'Các ca chấm công và bonus trong kỳ sẽ được đánh dấu Đã thanh toán.';
-
     setConfirmState({
-      title:
-        preview.payoutScope === 'BONUS_ONLY'
-          ? 'Xác nhận chi Bonus ngày?'
-          : 'Xác nhận chốt & chi lương?',
-      description: `Nhân viên: ${preview.employee?.fullName || ''}\nKỳ: ${periodText}\nSố tiền thực chi: ${formatVND(finalPay)}\n\n${scopeText}`,
-      confirmLabel: preview.payoutScope === 'BONUS_ONLY' ? 'Xác nhận chi bonus' : 'Xác nhận chi lương',
+      title: 'Xác nhận chốt & chi lương?',
+      description: `Nhân viên: ${preview.employee?.fullName || ''}\nKỳ lương: ${periodText}\nSố tiền thực chi: ${formatVND(finalPay)}\n\nSau khi xác nhận, các ca chấm công và hoa hồng trong kỳ sẽ được đánh dấu Đã thanh toán.`,
+      confirmLabel: 'Xác nhận chi lương',
       variant: 'primary',
       onConfirm: async () => {
         setActionBusy(true);
@@ -506,17 +494,10 @@ export default function ManagerDashboard() {
                     />
                   </div>
                   <div>
-                    <label className="text-xs text-slate-400">Chu kỳ trả lương mặc định</label>
-                    <LuxurySelect
-                      className="mt-1"
-                      value={empForm.defaultPayoutCycle}
-                      onChange={(val) => setEmpForm({ ...empForm, defaultPayoutCycle: val })}
-                      options={[
-                        { value: 'WEEKLY', label: 'Theo tuần (T2 - CN)' },
-                        { value: 'DAILY', label: 'Theo ngày' },
-                        { value: 'MONTHLY', label: 'Theo tháng' },
-                      ]}
-                    />
+                    <label className="text-xs text-slate-400">Chu kỳ trả lương</label>
+                    <div className="mt-1 px-3.5 py-2.5 rounded-xl luxury-input text-sm text-[#F3D57A] font-medium">
+                      Theo tuần (Thứ 2 - Chủ nhật)
+                    </div>
                   </div>
                 </div>
                 <button
@@ -867,18 +848,16 @@ export default function ManagerDashboard() {
             <div className="luxury-card rounded-2xl p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-bold text-sm text-[#F3D57A]">
-                  Chốt Lương Tuần & Trả Bonus Ngày
+                  Chốt & Thanh toán lương theo tuần (T2 - CN)
                 </h2>
-                {payForm.payoutType === 'WEEKLY' && (
-                  <span className="text-xs text-slate-400">
-                    Tuần chọn (T2 → CN):{' '}
-                    <strong className="text-[#F3D57A]">
-                      {getWeekRangeVN(payForm.date).start} → {getWeekRangeVN(payForm.date).end}
-                    </strong>
-                  </span>
-                )}
+                <span className="text-xs text-slate-400">
+                  Tuần chọn:{' '}
+                  <strong className="text-[#F3D57A]">
+                    {getWeekRangeVN(payForm.date).start} → {getWeekRangeVN(payForm.date).end}
+                  </strong>
+                </span>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <LuxurySelect
                   value={payForm.employeeId}
                   onChange={(val) => {
@@ -893,60 +872,22 @@ export default function ManagerDashboard() {
                   }))}
                 />
 
-                <LuxurySelect
-                  value={`${payForm.payoutType}:${payForm.payoutScope}`}
-                  onChange={(val) => {
-                    const [payoutType, payoutScope] = val.split(':');
-                    setPayForm({ ...payForm, payoutType, payoutScope });
+                <input
+                  type="date"
+                  value={payForm.date}
+                  onChange={(e) => {
+                    setPayForm({ ...payForm, payoutType: 'WEEKLY', date: e.target.value });
                     setPreview(null);
                   }}
-                  options={[
-                    {
-                      value: 'WEEKLY:ATTENDANCE_ONLY',
-                      label: 'Lương tuần (T2 - CN)',
-                      sublabel: 'Chỉ tính giờ công trong tuần',
-                    },
-                    {
-                      value: 'DAILY:BONUS_ONLY',
-                      label: 'Bonus ngày',
-                      sublabel: 'Chỉ trả bonus đúng ngày chọn',
-                    },
-                    {
-                      value: 'MONTHLY:ALL',
-                      label: 'Chốt gộp theo tháng',
-                      sublabel: 'Gộp giờ công + bonus chưa trả',
-                    },
-                  ]}
+                  className="px-3.5 py-2.5 rounded-xl luxury-input"
                 />
-
-                {payForm.payoutType === 'MONTHLY' ? (
-                  <input
-                    type="month"
-                    value={payForm.month}
-                    onChange={(e) => {
-                      setPayForm({ ...payForm, month: e.target.value });
-                      setPreview(null);
-                    }}
-                    className="px-3.5 py-2.5 rounded-xl luxury-input"
-                  />
-                ) : (
-                  <input
-                    type="date"
-                    value={payForm.date}
-                    onChange={(e) => {
-                      setPayForm({ ...payForm, date: e.target.value });
-                      setPreview(null);
-                    }}
-                    className="px-3.5 py-2.5 rounded-xl luxury-input"
-                  />
-                )}
 
                 <button
                   type="button"
                   onClick={handlePreviewPayout}
                   className="py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-[#D4AF37]/30 text-[#F3D57A] text-sm font-semibold cursor-pointer"
                 >
-                  {payForm.payoutScope === 'BONUS_ONLY' ? 'Tính bonus ngày' : 'Tính tiền kỳ này'}
+                  Tính lương tuần này
                 </button>
               </div>
 
@@ -1026,9 +967,7 @@ export default function ManagerDashboard() {
                         : `${preview.periodStart} den ${preview.periodEnd}`;
                     const qrDesc =
                       payForm.note?.trim() ||
-                      (preview.payoutScope === 'BONUS_ONLY'
-                        ? `Bonus ngay ${periodLabel} ${empBank?.fullName || ''}`
-                        : preview.payoutType === 'WEEKLY'
+                      (preview.payoutType === 'WEEKLY'
                         ? `Luong tuan ${periodLabel} ${empBank?.fullName || ''}`
                         : `Thanh toan luong ${periodLabel} ${empBank?.fullName || ''}`);
                     const qrUrl =

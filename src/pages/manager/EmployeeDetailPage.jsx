@@ -86,7 +86,6 @@ export default function EmployeeDetailPage() {
   const [payModalOpen, setPayModalOpen] = useState(false);
   const [payForm, setPayForm] = useState({
     payoutType: 'WEEKLY',
-    payoutScope: 'ATTENDANCE_ONLY',
     date: todayVN(),
     month: todayVN().slice(0, 7),
     adjustment: 0,
@@ -125,7 +124,6 @@ export default function EmployeeDetailPage() {
           params: {
             employeeId,
             payoutType: nextForm.payoutType,
-            payoutScope: nextForm.payoutScope,
             date: nextForm.date,
             month: nextForm.month,
           },
@@ -146,7 +144,6 @@ export default function EmployeeDetailPage() {
   function openDirectPayoutModal() {
     const initialForm = {
       payoutType: 'WEEKLY',
-      payoutScope: 'ATTENDANCE_ONLY',
       date: todayVN(),
       month: todayVN().slice(0, 7),
       adjustment: 0,
@@ -181,7 +178,6 @@ export default function EmployeeDetailPage() {
           const res = await api.post('/payouts', {
             employeeId,
             payoutType: payForm.payoutType,
-            payoutScope: payForm.payoutScope,
             date: payForm.date,
             month: payForm.month,
             adjustment: payForm.adjustment,
@@ -825,74 +821,28 @@ export default function EmployeeDetailPage() {
               </div>
 
               <div className="p-5 space-y-4 overflow-y-auto">
-                {/* Chọn loại: Lương tuần (giờ công) / Bonus ngày / Tháng */}
-                <div className="space-y-2.5">
-                  <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#0B0E14] border border-white/10">
-                    {[
-                      { payoutType: 'WEEKLY', payoutScope: 'ATTENDANCE_ONLY', label: 'Lương tuần' },
-                      { payoutType: 'DAILY', payoutScope: 'BONUS_ONLY', label: 'Bonus ngày' },
-                      { payoutType: 'MONTHLY', payoutScope: 'ALL', label: 'Gộp tháng' },
-                    ].map((opt) => {
-                      const active =
-                        payForm.payoutType === opt.payoutType &&
-                        payForm.payoutScope === opt.payoutScope;
-                      return (
-                        <button
-                          key={`${opt.payoutType}:${opt.payoutScope}`}
-                          type="button"
-                          onClick={() => {
-                            const next = {
-                              ...payForm,
-                              payoutType: opt.payoutType,
-                              payoutScope: opt.payoutScope,
-                            };
-                            setPayForm(next);
-                            fetchPayPreview(next);
-                          }}
-                          className={`py-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                            active
-                              ? 'bg-[#D4AF37]/20 text-[#E6C667] border border-[#D4AF37]/40'
-                              : 'text-slate-400 hover:text-slate-200 border border-transparent'
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-
+                {/* Chọn tuần thanh toán (Thứ 2 - Chủ nhật) */}
+                <div className="space-y-1.5">
+                  <label className="text-xs text-slate-400">
+                    Chọn ngày bất kỳ trong tuần cần chốt (Thứ 2 → Chủ nhật)
+                  </label>
                   <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                    {payForm.payoutType === 'MONTHLY' ? (
-                      <input
-                        type="month"
-                        value={payForm.month}
-                        onChange={(e) => {
-                          const next = { ...payForm, month: e.target.value };
-                          setPayForm(next);
-                          fetchPayPreview(next);
-                        }}
-                        className="w-full px-3.5 py-2 rounded-xl luxury-input text-xs"
-                      />
-                    ) : (
-                      <input
-                        type="date"
-                        value={payForm.date}
-                        onChange={(e) => {
-                          const next = { ...payForm, date: e.target.value };
-                          setPayForm(next);
-                          fetchPayPreview(next);
-                        }}
-                        className="w-full px-3.5 py-2 rounded-xl luxury-input text-xs"
-                      />
-                    )}
-                    {payForm.payoutType === 'WEEKLY' && (
-                      <span className="text-[11px] text-slate-400 shrink-0">
-                        T2 → CN:{' '}
-                        <strong className="text-[#E6C667]">
-                          {getWeekRangeVN(payForm.date).start} → {getWeekRangeVN(payForm.date).end}
-                        </strong>
-                      </span>
-                    )}
+                    <input
+                      type="date"
+                      value={payForm.date}
+                      onChange={(e) => {
+                        const next = { ...payForm, payoutType: 'WEEKLY', date: e.target.value };
+                        setPayForm(next);
+                        fetchPayPreview(next);
+                      }}
+                      className="w-full px-3.5 py-2 rounded-xl luxury-input text-xs"
+                    />
+                    <span className="text-[11px] text-slate-400 shrink-0">
+                      Tuần:{' '}
+                      <strong className="text-[#E6C667]">
+                        {getWeekRangeVN(payForm.date).start} → {getWeekRangeVN(payForm.date).end}
+                      </strong>
+                    </span>
                   </div>
                 </div>
 
@@ -981,9 +931,7 @@ export default function EmployeeDetailPage() {
                           : `${payPreview.periodStart} den ${payPreview.periodEnd}`;
                       const qrDesc =
                         payForm.note?.trim() ||
-                        (payPreview.payoutScope === 'BONUS_ONLY'
-                          ? `Bonus ngay ${periodLabel} ${employee.fullName}`
-                          : payPreview.payoutType === 'WEEKLY'
+                        (payPreview.payoutType === 'WEEKLY'
                           ? `Luong tuan ${periodLabel} ${employee.fullName}`
                           : `Thanh toan luong ${periodLabel} ${employee.fullName}`);
                       const qrUrl =

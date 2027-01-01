@@ -82,7 +82,6 @@ export function formatPayoutCycleShort(cycle) {
 }
 
 export function formatPayoutBadge(payout) {
-  if (payout?.payoutScope === 'BONUS_ONLY') return 'Bonus ngày';
   if (payout?.payoutType === 'WEEKLY') return 'Lương tuần';
   if (payout?.payoutType === 'DAILY') return 'Lương ngày';
   return 'Lương tháng';
