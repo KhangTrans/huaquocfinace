@@ -19,6 +19,7 @@ import {
   Image as ImageIcon,
   Banknote,
   ShieldAlert,
+  Search,
 } from 'lucide-react';
 import api, {
   buildCacheKey,
@@ -28,7 +29,7 @@ import api, {
 } from '@/services/api';
 import { formatDateTimeVN, formatVND, todayVN } from '@/utils/formatters';
 import { CameraCaptureModal } from '@/components/media';
-import { ConfirmModal, LuxuryLoader, LuxurySelect } from '@/components/ui';
+import { ConfirmModal, LuxuryLoader, LuxurySelect, ToastBanner } from '@/components/ui';
 
 function shiftDateYMD(ymd, delta) {
   const [y, m, d] = ymd.split('-').map(Number);
@@ -88,6 +89,7 @@ export default function CaseNotesPanel({
   const [allDates, setAllDates] = useState(false);
   const [filterTab, setFilterTab] = useState('ALL'); // ALL | PENDING | APPROVED | COLLECTED
   const [filterEmpId, setFilterEmpId] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
 
   const [notes, setNotes] = useState([]);
   const [summary, setSummary] = useState({
@@ -110,6 +112,7 @@ export default function CaseNotesPanel({
   const [cameraTarget, setCameraTarget] = useState(null); // 'proof' | 'bill' | null
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [updatingId, setUpdatingId] = useState(null);
 
   const canModify = isManager || (Boolean(openSession) && canNoteServer);
 
@@ -118,8 +121,10 @@ export default function CaseNotesPanel({
       const params = {};
       if (!allDates && selectedDate) params.date = selectedDate;
       if (filterTab === 'PENDING') params.status = 'PENDING';
-      else if (filterTab === 'APPROVED') params.status = 'APPROVED';
-      else if (filterTab === 'COLLECTED') {
+      else if (filterTab === 'APPROVED') {
+        params.status = 'APPROVED';
+        params.collected = 'false';
+      } else if (filterTab === 'COLLECTED') {
         params.status = 'APPROVED';
         params.collected = 'true';
       }
@@ -275,9 +280,16 @@ export default function CaseNotesPanel({
       setErrorMsg('Vui lòng chụp hoặc chọn ít nhất 1 ảnh minh chứng');
       return;
     }
-    if (form.status === 'APPROVED' && form.isCollected && !form.billPhoto) {
-      setErrorMsg('Hồ sơ đã duyệt và đã thu tiền bắt buộc phải có ảnh bill thu tiền');
-      return;
+    if (form.status === 'APPROVED' && form.isCollected) {
+      const amt = Number(form.collectedAmount);
+      if (!Number.isFinite(amt) || amt <= 0) {
+        setErrorMsg('Vui lòng nhập số tiền đã thu lớn hơn 0');
+        return;
+      }
+      if (!form.billPhoto) {
+        setErrorMsg('Vui lòng chụp hoặc tải ảnh bill chuyển khoản');
+        return;
+      }
     }
 
     setSaving(true);
@@ -316,6 +328,41 @@ export default function CaseNotesPanel({
     }
   }
 
+  async function handleQuickStatus(note, targetStage) {
+    if (!canModify) {
+      setErrorMsg('Bạn đang ngoài phiên làm việc. Vui lòng Check-in trước khi cập nhật trạng thái.');
+      return;
+    }
+
+    // Nếu chọn "Đã thu tiền" -> luôn mở modal để điền số tiền thu & ảnh bill chuyển khoản
+    if (targetStage === 'COLLECTED') {
+      openEditModal(note, { status: 'APPROVED', isCollected: true });
+      return;
+    }
+
+    const nextPayload =
+      targetStage === 'PENDING'
+        ? { status: 'PENDING', isCollected: false }
+        : { status: 'APPROVED', isCollected: false };
+
+    setUpdatingId(note.id);
+    setErrorMsg('');
+    setNotice('');
+    try {
+      await api.patch(`/case-notes/${note.id}`, nextPayload);
+      setNotice(
+        targetStage === 'PENDING'
+          ? 'Đã chuyển trạng thái: Đã lên hồ sơ'
+          : 'Đã chuyển trạng thái: Đã duyệt'
+      );
+      await loadNotes(true);
+    } catch (err) {
+      setErrorMsg(err.response?.data?.message || 'Cập nhật trạng thái thất bại');
+    } finally {
+      setUpdatingId(null);
+    }
+  }
+
   function handleDelete(note) {
     if (!canModify) {
       setErrorMsg('Bạn đang ngoài phiên làm việc. Vui lòng Check-in để thao tác.');
@@ -338,6 +385,17 @@ export default function CaseNotesPanel({
       setDeleting(false);
     }
   }
+
+  const filteredNotes = notes.filter((note) => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      (note.customerName || '').toLowerCase().includes(q) ||
+      (note.customerPhone || '').toLowerCase().includes(q) ||
+      (note.content || '').toLowerCase().includes(q) ||
+      (note.employee?.fullName || '').toLowerCase().includes(q)
+    );
+  });
 
   return (
     <div className="space-y-4 animate-fade-up">
@@ -370,19 +428,20 @@ export default function CaseNotesPanel({
         </section>
       )}
 
-      {/* Header + Date Filter + Create CTA */}
-      <section className="luxury-card rounded-3xl p-4 space-y-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#D4AF37]/15 border border-[#D4AF37]/35 flex items-center justify-center">
+      {/* Header + Date Filter + Search & Status Filter */}
+      <section className="luxury-card rounded-3xl p-4 space-y-3">
+        {/* Hàng 1: Tiêu đề + Nút thêm gọn 1 hàng */}
+        <div className="flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-[#D4AF37]/15 border border-[#D4AF37]/35 flex items-center justify-center shrink-0">
               <FileText className="w-4 h-4 text-[#F9E498]" />
             </div>
-            <div>
-              <h2 className="text-sm sm:text-base font-bold text-[#F5F2EB]">
-                {isManager ? 'Quản lý Note hồ sơ nhân viên' : 'Note hồ sơ trong ngày'}
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-bold text-[#F5F2EB] truncate">
+                {isManager ? 'Quản lý Note hồ sơ' : 'Note hồ sơ trong ngày'}
               </h2>
-              <p className="text-[11px] text-slate-400">
-                Phân loại hồ sơ chờ duyệt, đã duyệt kèm ảnh minh chứng & bill thu tiền
+              <p className="text-[11px] text-slate-400 truncate">
+                Đã lên hồ sơ • Đã duyệt • Đã thu tiền
               </p>
             </div>
           </div>
@@ -392,7 +451,7 @@ export default function CaseNotesPanel({
               type="button"
               onClick={openCreateModal}
               disabled={!canModify}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl gold-btn text-xs font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl gold-btn text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
               {canModify ? <Plus className="w-4 h-4" /> : <Lock className="w-3.5 h-3.5" />}
               Thêm hồ sơ
@@ -400,84 +459,116 @@ export default function CaseNotesPanel({
           )}
         </div>
 
-        {/* Date Filter Bar + Manager Employee Filter */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                setAllDates(false);
-                setSelectedDate((d) => shiftDateYMD(d || today, -1));
-              }}
-              className="p-2 rounded-xl bg-[#090B10] hover:bg-white/10 border border-white/10 text-slate-300 cursor-pointer"
-              title="Ngày trước"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
+        {/* Hàng 2: Chọn ngày gọn 1 hàng (không trùng icon lịch) */}
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setAllDates(false);
+              setSelectedDate((d) => shiftDateYMD(d || today, -1));
+            }}
+            className="p-2 rounded-xl bg-[#090B10] hover:bg-white/10 border border-white/10 text-slate-300 cursor-pointer shrink-0"
+            title="Ngày trước"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
 
-            <div className="relative flex items-center">
-              <Calendar className="w-3.5 h-3.5 text-[#D4AF37] absolute left-3 pointer-events-none" />
-              <input
-                type="date"
-                value={selectedDate}
-                onChange={(e) => {
-                  setAllDates(false);
-                  setSelectedDate(e.target.value);
-                }}
-                className="pl-8 pr-3 py-1.5 rounded-xl luxury-input text-xs font-medium tabular-nums"
-              />
-            </div>
+          <input
+            type="date"
+            value={selectedDate}
+            onChange={(e) => {
+              setAllDates(false);
+              setSelectedDate(e.target.value);
+            }}
+            className="flex-1 min-w-0 px-3 py-1.5 rounded-xl luxury-input text-xs font-medium tabular-nums"
+          />
 
-            <button
-              type="button"
-              disabled={!allDates && selectedDate >= today}
-              onClick={() => {
-                setAllDates(false);
-                setSelectedDate((d) => {
-                  const next = shiftDateYMD(d || today, 1);
-                  return next > today ? today : next;
-                });
-              }}
-              className="p-2 rounded-xl bg-[#090B10] hover:bg-white/10 border border-white/10 text-slate-300 cursor-pointer disabled:opacity-30"
-              title="Ngày sau"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
+          <button
+            type="button"
+            disabled={!allDates && selectedDate >= today}
+            onClick={() => {
+              setAllDates(false);
+              setSelectedDate((d) => {
+                const next = shiftDateYMD(d || today, 1);
+                return next > today ? today : next;
+              });
+            }}
+            className="p-2 rounded-xl bg-[#090B10] hover:bg-white/10 border border-white/10 text-slate-300 cursor-pointer disabled:opacity-30 shrink-0"
+            title="Ngày sau"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setAllDates(false);
-                setSelectedDate(today);
-              }}
-              className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer ${
-                !allDates && selectedDate === today
-                  ? 'bg-[#D4AF37]/20 text-[#F9E498] border-[#D4AF37]/45'
-                  : 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/10'
-              }`}
-            >
-              Hôm nay
-            </button>
+          <button
+            type="button"
+            onClick={() => {
+              setAllDates(false);
+              setSelectedDate(today);
+            }}
+            className={`px-2.5 py-2 rounded-xl text-xs font-semibold border whitespace-nowrap shrink-0 cursor-pointer ${
+              !allDates && selectedDate === today
+                ? 'bg-[#D4AF37]/20 text-[#F9E498] border-[#D4AF37]/45'
+                : 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/10'
+            }`}
+          >
+            Hôm nay
+          </button>
 
-            <button
-              type="button"
-              onClick={() => setAllDates((v) => !v)}
-              className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer ${
-                allDates
-                  ? 'bg-[#D4AF37]/20 text-[#F9E498] border-[#D4AF37]/45'
-                  : 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/10'
-              }`}
-            >
-              Tất cả ngày
-            </button>
+          <button
+            type="button"
+            onClick={() => setAllDates((v) => !v)}
+            className={`px-2.5 py-2 rounded-xl text-xs font-semibold border whitespace-nowrap shrink-0 cursor-pointer ${
+              allDates
+                ? 'bg-[#D4AF37]/20 text-[#F9E498] border-[#D4AF37]/45'
+                : 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/10'
+            }`}
+          >
+            Tất cả
+          </button>
+        </div>
+
+        {/* Hàng 3: Tìm kiếm hồ sơ + Lọc trạng thái + (Lọc nhân viên cho Manager) */}
+        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+          <div className={`relative ${isManager ? 'sm:col-span-5' : 'sm:col-span-7'}`}>
+            <Search className="w-4 h-4 text-[#C2B094] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Tìm tên khách, SĐT, nội dung..."
+              className="w-full pl-9 pr-8 py-2.5 rounded-xl luxury-input text-xs sm:text-sm"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Xóa tìm kiếm"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          <div className={isManager ? 'sm:col-span-4' : 'sm:col-span-5'}>
+            <LuxurySelect
+              value={filterTab}
+              onChange={setFilterTab}
+              options={[
+                { value: 'ALL', label: `Tất cả trạng thái (${summary.total})` },
+                { value: 'PENDING', label: `Đã lên hồ sơ (${summary.pendingCount})` },
+                { value: 'APPROVED', label: `Đã duyệt (${summary.approvedCount})` },
+                { value: 'COLLECTED', label: `Đã thu tiền (${summary.collectedCount})` },
+              ]}
+            />
           </div>
 
           {isManager && (
-            <div className="sm:w-52">
+            <div className="sm:col-span-3">
               <LuxurySelect
                 value={filterEmpId}
                 onChange={setFilterEmpId}
-                placeholder="Tất cả nhân viên"
+                placeholder="Tất cả NV"
                 options={[
                   { value: '', label: 'Tất cả nhân viên' },
                   ...employees.map((e) => ({ value: e.id, label: e.fullName })),
@@ -487,15 +578,15 @@ export default function CaseNotesPanel({
           )}
         </div>
 
-        {/* Status Summary Tabs */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+        {/* Hàng 4: 4 thẻ KPI gọn 2x2 / 4 cột */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {[
-            { id: 'ALL', label: 'Tất cả hồ sơ', count: summary.total, tone: 'text-[#F5F2EB]' },
-            { id: 'PENDING', label: 'Chờ duyệt', count: summary.pendingCount, tone: 'text-amber-300' },
+            { id: 'ALL', label: 'Tất cả', count: summary.total, tone: 'text-[#F5F2EB]' },
+            { id: 'PENDING', label: 'Đã lên HS', count: summary.pendingCount, tone: 'text-amber-300' },
             { id: 'APPROVED', label: 'Đã duyệt', count: summary.approvedCount, tone: 'text-emerald-400' },
             {
               id: 'COLLECTED',
-              label: 'Đã thu (có bill)',
+              label: 'Đã thu tiền',
               count: summary.collectedCount,
               tone: 'text-[#F9E498]',
               sub:
@@ -510,18 +601,20 @@ export default function CaseNotesPanel({
                 key={item.id}
                 type="button"
                 onClick={() => setFilterTab(item.id)}
-                className={`rounded-2xl p-3 text-left border transition cursor-pointer ${
+                className={`rounded-2xl px-3 py-2.5 text-left border transition cursor-pointer ${
                   active
-                    ? 'bg-[#D4AF37]/14 border-[#D4AF37]/50'
+                    ? 'bg-[#D4AF37]/16 border-[#D4AF37]/50'
                     : 'bg-[#090B10]/80 border-white/8 hover:border-white/20'
                 }`}
               >
-                <div className="text-[11px] text-slate-400">{item.label}</div>
-                <div className={`text-lg font-bold tabular-nums mt-0.5 ${item.tone}`}>
-                  {item.count}
+                <div className="flex items-baseline justify-between gap-1">
+                  <span className="text-[11px] text-slate-400 truncate">{item.label}</span>
+                  <span className={`text-base font-bold tabular-nums ${item.tone}`}>
+                    {item.count}
+                  </span>
                 </div>
                 {item.sub && (
-                  <div className="text-[10px] text-[#F3D57A] tabular-nums truncate">
+                  <div className="text-[11px] font-semibold text-[#F3D57A] tabular-nums truncate mt-0.5">
                     {item.sub}
                   </div>
                 )}
@@ -531,207 +624,204 @@ export default function CaseNotesPanel({
         </div>
       </section>
 
-      {notice && (
-        <div className="rounded-2xl bg-emerald-500/12 border border-emerald-400/35 px-4 py-3 text-sm text-emerald-300">
-          {notice}
-        </div>
-      )}
-      {errorMsg && !modalOpen && (
-        <div className="rounded-2xl bg-rose-500/12 border border-rose-400/35 px-4 py-3 text-sm text-rose-300">
-          {errorMsg}
-        </div>
-      )}
-
       {/* Notes List */}
       {loading ? (
         <LuxuryLoader subtext="Đang tải danh sách hồ sơ" />
-      ) : notes.length === 0 ? (
+      ) : filteredNotes.length === 0 ? (
         <div className="luxury-card rounded-2xl p-10 text-center space-y-2">
           <FileText className="w-8 h-8 text-slate-600 mx-auto" />
           <p className="text-sm text-slate-400">
-            Chưa có ghi chú hồ sơ nào {allDates ? '' : `trong ngày ${selectedDate}`}
+            {searchQuery.trim()
+              ? `Không tìm thấy hồ sơ nào khớp "${searchQuery.trim()}"`
+              : `Chưa có ghi chú hồ sơ nào ${allDates ? '' : `trong ngày ${selectedDate}`}`}
           </p>
         </div>
       ) : (
         <div className="space-y-3">
-          {notes.map((note) => {
+          {filteredNotes.map((note) => {
             const isPending = note.status === 'PENDING';
             const isCollected = note.status === 'APPROVED' && note.isCollected;
 
             return (
               <article
                 key={note.id}
-                className="luxury-card rounded-2xl p-4 space-y-3"
+                className="luxury-card rounded-2xl p-3.5 sm:p-4 space-y-2.5"
               >
-                {/* Card Header */}
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="font-bold text-sm sm:text-base text-[#F5F2EB]">
+                {/* Header gọn 1 khối: Thông tin khách (trái) + Trạng thái & Sửa/Xóa (phải) */}
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <h3 className="font-bold text-sm sm:text-[15px] text-[#FAF4E6] leading-snug truncate max-w-full">
                         {note.customerName}
                       </h3>
+                      {isPending ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-400/35 shrink-0">
+                          <Clock className="w-3 h-3" />
+                          Đã lên hồ sơ
+                        </span>
+                      ) : isCollected ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#D4AF37]/20 text-[#F3D57A] border border-[#D4AF37]/45 tabular-nums shrink-0">
+                          <Receipt className="w-3 h-3" />
+                          {note.collectedAmount ? formatVND(note.collectedAmount) : 'Đã thu tiền'}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/35 shrink-0">
+                          <CheckCircle2 className="w-3 h-3" />
+                          Đã duyệt
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-400">
+                      {isManager && note.employee?.fullName && (
+                        <span className="text-[#F3D57A] font-medium">
+                          {note.employee.fullName}
+                        </span>
+                      )}
                       {note.customerPhone && (
-                        <span className="inline-flex items-center gap-1 text-xs text-slate-400">
+                        <span className="inline-flex items-center gap-1 text-slate-300 tabular-nums">
                           <Phone className="w-3 h-3 text-[#D4AF37]" />
                           {note.customerPhone}
                         </span>
                       )}
+                      <span className="tabular-nums">{formatDateTimeVN(note.createdAt)}</span>
                     </div>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
-                      {isManager && note.employee?.fullName ? (
-                        <span className="text-[#F3D57A] font-medium">
-                          {note.employee.fullName} •{' '}
-                        </span>
-                      ) : null}
-                      Ngày {note.workDate} • {formatDateTimeVN(note.createdAt)}
-                    </p>
                   </div>
 
-                  {/* Status Pills */}
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {isPending ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-400/35">
-                        <Clock className="w-3.5 h-3.5" />
-                        Chờ duyệt
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/35">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        Đã duyệt
-                      </span>
-                    )}
-
-                    {isCollected && (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#D4AF37]/20 text-[#F9E498] border border-[#D4AF37]/45 tabular-nums">
-                        <Receipt className="w-3.5 h-3.5" />
-                        Đã thu tiền
-                        {note.collectedAmount ? ` • ${formatVND(note.collectedAmount)}` : ''}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Content */}
-                <p className="text-sm text-slate-200 whitespace-pre-wrap leading-relaxed bg-[#090B10]/70 rounded-xl px-3.5 py-2.5 border border-white/[0.06]">
-                  {note.content}
-                </p>
-
-                {/* Proof Photos & Bill Photo */}
-                <div className="flex flex-wrap gap-3 items-start">
-                  {/* Ảnh minh chứng */}
-                  {Array.isArray(note.proofPhotos) && note.proofPhotos.length > 0 && (
-                    <div className="space-y-1.5">
-                      <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
-                        <ImageIcon className="w-3.5 h-3.5 text-emerald-400" />
-                        Ảnh minh chứng ({note.proofPhotos.length})
-                      </span>
-                      <div className="flex flex-wrap gap-2">
-                        {note.proofPhotos.map((url, idx) => (
-                          <button
-                            key={`${note.id}-p-${idx}`}
-                            type="button"
-                            onClick={() =>
-                              onPreviewPhoto?.({
-                                photo: resolveMediaUrl(url),
-                                title: `Minh chứng #${idx + 1} — ${note.customerName}`,
-                                subtitle: `Ngày ${note.workDate}`,
-                              })
-                            }
-                            className="w-16 h-16 rounded-xl overflow-hidden border border-white/15 hover:border-[#D4AF37] transition cursor-pointer bg-black"
-                          >
-                            <img
-                              src={resolveMediaUrl(url)}
-                              alt={`Minh chứng ${idx + 1}`}
-                              className="w-full h-full object-cover"
-                            />
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Ảnh Bill thu tiền */}
-                  {note.billPhoto && (
-                    <div className="space-y-1.5">
-                      <span className="inline-flex items-center gap-1 text-[11px] text-[#F9E498] font-medium">
-                        <Receipt className="w-3.5 h-3.5" />
-                        Bill thu tiền
-                      </span>
-                      <div>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onPreviewPhoto?.({
-                              photo: resolveMediaUrl(note.billPhoto),
-                              title: `Bill thu tiền — ${note.customerName}`,
-                              subtitle: note.collectedAmount
-                                ? `Đã thu: ${formatVND(note.collectedAmount)} • Ngày ${note.workDate}`
-                                : `Ngày ${note.workDate}`,
-                            })
-                          }
-                          className="w-16 h-16 rounded-xl overflow-hidden border-2 border-[#D4AF37]/70 hover:border-[#F9E498] transition cursor-pointer bg-black shadow-[0_0_14px_rgba(212,175,55,0.28)]"
-                        >
-                          <img
-                            src={resolveMediaUrl(note.billPhoto)}
-                            alt="Bill thu tiền"
-                            className="w-full h-full object-cover"
-                          />
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Action Bar */}
-                <div className="pt-2.5 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {isPending && (
-                      <button
-                        type="button"
-                        disabled={!canModify}
-                        onClick={() => openEditModal(note, { status: 'APPROVED' })}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-xs font-semibold text-emerald-300 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        Chuyển Đã duyệt
-                      </button>
-                    )}
-
-                    {!isPending && !isCollected && (
-                      <button
-                        type="button"
-                        disabled={!canModify}
-                        onClick={() =>
-                          openEditModal(note, { status: 'APPROVED', isCollected: true })
-                        }
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#D4AF37]/18 hover:bg-[#D4AF37]/28 border border-[#D4AF37]/45 text-xs font-semibold text-[#F9E498] cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
-                      >
-                        <Banknote className="w-3.5 h-3.5" />
-                        Thu tiền & Chụp bill
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-1.5">
+                  {/* Nút Sửa / Xóa gọn ở góc trên phải */}
+                  <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
                       disabled={!canModify}
                       onClick={() => openEditModal(note)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs text-slate-300 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                      title="Sửa hồ sơ"
+                      aria-label="Sửa hồ sơ"
+                      className="p-1.5 rounded-lg bg-white/5 hover:bg-white/12 text-slate-300 hover:text-white transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
-                      Sửa
                     </button>
                     <button
                       type="button"
                       disabled={!canModify}
                       onClick={() => handleDelete(note)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-xs text-rose-300 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                      title="Xóa hồ sơ"
+                      aria-label="Xóa hồ sơ"
+                      className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/22 text-rose-300 transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                      Xóa
                     </button>
                   </div>
+                </div>
+
+                {/* Nội dung ghi chú */}
+                <p className="text-[13px] text-slate-200 whitespace-pre-wrap leading-relaxed bg-[#090B10]/70 rounded-xl px-3 py-2 border border-white/[0.06]">
+                  {note.content}
+                </p>
+
+                {/* Hàng ảnh gọn: Minh chứng + Bill CK trên cùng 1 hàng */}
+                {((Array.isArray(note.proofPhotos) && note.proofPhotos.length > 0) ||
+                  note.billPhoto) && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {Array.isArray(note.proofPhotos) &&
+                      note.proofPhotos.map((url, idx) => (
+                        <button
+                          key={`${note.id}-p-${idx}`}
+                          type="button"
+                          onClick={() =>
+                            onPreviewPhoto?.({
+                              photo: resolveMediaUrl(url),
+                              title: `Minh chứng #${idx + 1} — ${note.customerName}`,
+                              subtitle: `Ngày ${note.workDate}`,
+                            })
+                          }
+                          className="relative w-14 h-14 rounded-xl overflow-hidden border border-white/15 hover:border-[#D4AF37] transition cursor-pointer bg-black shrink-0 group"
+                        >
+                          <img
+                            src={resolveMediaUrl(url)}
+                            alt={`Minh chứng ${idx + 1}`}
+                            className="w-full h-full object-cover"
+                          />
+                          <span className="absolute inset-x-0 bottom-0 bg-black/70 text-[9px] text-slate-200 font-medium text-center py-0.5 leading-none">
+                            HS #{idx + 1}
+                          </span>
+                        </button>
+                      ))}
+
+                    {note.billPhoto && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onPreviewPhoto?.({
+                            photo: resolveMediaUrl(note.billPhoto),
+                            title: `Bill chuyển khoản — ${note.customerName}`,
+                            subtitle: note.collectedAmount
+                              ? `Đã thu: ${formatVND(note.collectedAmount)} • Ngày ${note.workDate}`
+                              : `Ngày ${note.workDate}`,
+                          })
+                        }
+                        className="relative w-14 h-14 rounded-xl overflow-hidden border-2 border-[#D4AF37]/75 hover:border-[#F9E498] transition cursor-pointer bg-black shrink-0 shadow-[0_0_12px_rgba(212,175,55,0.25)]"
+                      >
+                        <img
+                          src={resolveMediaUrl(note.billPhoto)}
+                          alt="Bill chuyển khoản"
+                          className="w-full h-full object-cover"
+                        />
+                        <span className="absolute inset-x-0 bottom-0 bg-[#D4AF37]/90 text-[#160F08] text-[9px] font-bold text-center py-0.5 leading-none">
+                          Bill CK
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {/* Thanh chuyển nhanh 3 trạng thái dạng Segmented Control gọn 1 hàng */}
+                <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#090B10]/75 border border-white/[0.08]">
+                  {[
+                    {
+                      id: 'PENDING',
+                      label: 'Đã lên HS',
+                      fullLabel: 'Đã lên hồ sơ',
+                      active: isPending,
+                      activeCls: 'bg-amber-500/22 text-amber-300 border-amber-400/45 shadow-sm',
+                      icon: Clock,
+                    },
+                    {
+                      id: 'APPROVED',
+                      label: 'Đã duyệt',
+                      fullLabel: 'Đã duyệt',
+                      active: !isPending && !isCollected,
+                      activeCls: 'bg-emerald-500/22 text-emerald-300 border-emerald-400/45 shadow-sm',
+                      icon: CheckCircle2,
+                    },
+                    {
+                      id: 'COLLECTED',
+                      label: 'Đã thu tiền',
+                      fullLabel: 'Đã thu tiền',
+                      active: isCollected,
+                      activeCls: 'bg-[#D4AF37]/25 text-[#F3D57A] border-[#D4AF37]/50 shadow-sm',
+                      icon: Banknote,
+                    },
+                  ].map((st) => {
+                    const StIcon = st.icon;
+                    const isRowBusy = updatingId === note.id;
+                    return (
+                      <button
+                        key={st.id}
+                        type="button"
+                        disabled={!canModify || isRowBusy || (st.active && st.id !== 'COLLECTED')}
+                        onClick={() => handleQuickStatus(note, st.id)}
+                        className={`inline-flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-lg border text-[11px] font-semibold transition cursor-pointer disabled:cursor-not-allowed ${
+                          st.active
+                            ? st.activeCls
+                            : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-white/[0.04] disabled:opacity-40'
+                        }`}
+                      >
+                        <StIcon className="w-3.5 h-3.5 shrink-0" />
+                        <span className="sm:hidden truncate">{isRowBusy && !st.active ? '...' : st.label}</span>
+                        <span className="hidden sm:inline truncate">{isRowBusy && !st.active ? '...' : st.fullLabel}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </article>
             );
@@ -780,35 +870,51 @@ export default function CaseNotesPanel({
                 </div>
               )}
 
-              {/* Trạng thái hồ sơ: Chờ duyệt / Đã duyệt */}
+              {/* Trạng thái hồ sơ: Đã lên hồ sơ / Đã duyệt / Đã thu tiền */}
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-300">Phân loại hồ sơ *</label>
-                <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-[#090B10] border border-white/10">
+                <label className="text-xs font-medium text-slate-300">Trạng thái hồ sơ *</label>
+                <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[#090B10] border border-white/10">
                   <button
                     type="button"
                     onClick={() =>
                       setForm((prev) => ({ ...prev, status: 'PENDING', isCollected: false }))
                     }
-                    className={`py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                    className={`py-2.5 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
                       form.status === 'PENDING'
                         ? 'bg-amber-500/20 text-amber-300 border border-amber-400/45'
-                        : 'text-slate-400 hover:text-slate-200'
+                        : 'text-slate-400 hover:text-slate-200 border border-transparent'
                     }`}
                   >
-                    <Clock className="w-4 h-4" />
-                    Hồ sơ chờ duyệt
+                    <Clock className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">Đã lên hồ sơ</span>
                   </button>
                   <button
                     type="button"
-                    onClick={() => setForm((prev) => ({ ...prev, status: 'APPROVED' }))}
-                    className={`py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                      form.status === 'APPROVED'
+                    onClick={() =>
+                      setForm((prev) => ({ ...prev, status: 'APPROVED', isCollected: false }))
+                    }
+                    className={`py-2.5 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
+                      form.status === 'APPROVED' && !form.isCollected
                         ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/45'
-                        : 'text-slate-400 hover:text-slate-200'
+                        : 'text-slate-400 hover:text-slate-200 border border-transparent'
                     }`}
                   >
-                    <CheckCircle2 className="w-4 h-4" />
-                    Hồ sơ đã duyệt
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">Đã duyệt</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setForm((prev) => ({ ...prev, status: 'APPROVED', isCollected: true }))
+                    }
+                    className={`py-2.5 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
+                      form.status === 'APPROVED' && form.isCollected
+                        ? 'bg-[#D4AF37]/25 text-[#F9E498] border border-[#D4AF37]/50'
+                        : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                    }`}
+                  >
+                    <Banknote className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">Đã thu tiền</span>
                   </button>
                 </div>
               </div>
@@ -848,42 +954,40 @@ export default function CaseNotesPanel({
               </div>
 
               {/* Ảnh minh chứng (bắt buộc >= 1) */}
-              <div className="rounded-2xl bg-[#090B10]/80 border border-white/10 p-3.5 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <p className="text-xs font-semibold text-[#F5F2EB]">
-                      Ảnh minh chứng hồ sơ * ({form.proofPhotos.length}/5)
-                    </p>
-                    <p className="text-[11px] text-slate-400">
-                      Bắt buộc có ít nhất 1 ảnh chụp minh chứng
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      disabled={form.proofPhotos.length >= 5}
-                      onClick={() => setCameraTarget('proof')}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#D4AF37]/18 hover:bg-[#D4AF37]/28 border border-[#D4AF37]/40 text-xs font-semibold text-[#F9E498] cursor-pointer disabled:opacity-40"
-                    >
-                      <Camera className="w-3.5 h-3.5" />
-                      Chụp
-                    </button>
-                    <label
-                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-slate-200 cursor-pointer ${
-                        form.proofPhotos.length >= 5 ? 'opacity-40 pointer-events-none' : ''
-                      }`}
-                    >
-                      <Upload className="w-3.5 h-3.5" />
-                      Chọn
-                      <input
-                        type="file"
-                        accept="image/*"
-                        multiple
-                        className="hidden"
-                        onChange={(e) => handleFileSelect(e, 'proof')}
-                      />
-                    </label>
-                  </div>
+              <div className="rounded-2xl bg-[#090B10]/80 border border-white/10 p-3.5 space-y-2.5">
+                <div>
+                  <p className="text-xs font-semibold text-[#F5F2EB]">
+                    Ảnh minh chứng hồ sơ * ({form.proofPhotos.length}/5)
+                  </p>
+                  <p className="text-[11px] text-slate-400">
+                    Bắt buộc có ít nhất 1 ảnh chụp minh chứng
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={form.proofPhotos.length >= 5}
+                    onClick={() => setCameraTarget('proof')}
+                    className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-[#D4AF37]/18 hover:bg-[#D4AF37]/28 border border-[#D4AF37]/40 text-xs font-semibold text-[#F9E498] whitespace-nowrap cursor-pointer disabled:opacity-40"
+                  >
+                    <Camera className="w-3.5 h-3.5 shrink-0" />
+                    Chụp ảnh
+                  </button>
+                  <label
+                    className={`inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-slate-200 whitespace-nowrap cursor-pointer ${
+                      form.proofPhotos.length >= 5 ? 'opacity-40 pointer-events-none' : ''
+                    }`}
+                  >
+                    <Upload className="w-3.5 h-3.5 shrink-0" />
+                    Chọn ảnh
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      className="hidden"
+                      onChange={(e) => handleFileSelect(e, 'proof')}
+                    />
+                  </label>
                 </div>
 
                 {form.proofPhotos.length > 0 && (
@@ -916,93 +1020,82 @@ export default function CaseNotesPanel({
                 )}
               </div>
 
-              {/* Phần Thu tiền & Chụp Bill (chỉ hiện khi Hồ sơ đã duyệt) */}
-              {form.status === 'APPROVED' && (
-                <div className="rounded-2xl bg-[#D4AF37]/[0.06] border border-[#D4AF37]/35 p-3.5 space-y-3">
-                  <label className="flex items-center justify-between gap-3 cursor-pointer">
+              {/* Phần Số tiền thu & Bill chuyển khoản (bắt buộc khi chọn Đã thu tiền) */}
+              {form.status === 'APPROVED' && form.isCollected && (
+                <div className="rounded-2xl bg-[#D4AF37]/[0.08] border border-[#D4AF37]/40 p-3.5 space-y-3">
+                  <div>
+                    <p className="text-xs font-bold text-[#F9E498]">
+                      Thông tin thu tiền & Bill chuyển khoản *
+                    </p>
+                    <p className="text-[11px] text-slate-400">
+                      Bắt buộc nhập số tiền đã thu và đính kèm ảnh bill chuyển khoản
+                    </p>
+                  </div>
+
+                  <div className="space-y-3 pt-2 border-t border-[#D4AF37]/20">
                     <div>
-                      <p className="text-xs font-bold text-[#F9E498]">Đã thu tiền khách hàng</p>
-                      <p className="text-[11px] text-slate-400">
-                        Bật mục này nếu đã thu tiền — bắt buộc chụp kèm ảnh bill
-                      </p>
+                      <label className="text-xs text-slate-300">Số tiền thu (VNĐ) *</label>
+                      <input
+                        type="number"
+                        required
+                        min="1000"
+                        step="1000"
+                        placeholder="VD: 500000"
+                        value={form.collectedAmount}
+                        onChange={(e) =>
+                          setForm({ ...form, collectedAmount: e.target.value })
+                        }
+                        className="w-full mt-1 px-3.5 py-2.5 rounded-xl luxury-input text-sm tabular-nums"
+                      />
                     </div>
-                    <input
-                      type="checkbox"
-                      checked={form.isCollected}
-                      onChange={(e) =>
-                        setForm((prev) => ({ ...prev, isCollected: e.target.checked }))
-                      }
-                      className="w-5 h-5 accent-[#D4AF37] rounded cursor-pointer"
-                    />
-                  </label>
 
-                  {form.isCollected && (
-                    <div className="space-y-3 pt-2 border-t border-[#D4AF37]/20">
-                      <div>
-                        <label className="text-xs text-slate-300">Số tiền đã thu (VNĐ)</label>
-                        <input
-                          type="number"
-                          min="0"
-                          step="1000"
-                          placeholder="VD: 500000"
-                          value={form.collectedAmount}
-                          onChange={(e) =>
-                            setForm({ ...form, collectedAmount: e.target.value })
-                          }
-                          className="w-full mt-1 px-3.5 py-2.5 rounded-xl luxury-input text-sm tabular-nums"
-                        />
+                    <div className="space-y-2">
+                      <span className="block text-xs font-semibold text-[#F9E498]">
+                        Ảnh bill chuyển khoản *
+                      </span>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setCameraTarget('bill')}
+                          className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl gold-btn text-xs font-bold whitespace-nowrap cursor-pointer"
+                        >
+                          <Camera className="w-3.5 h-3.5 shrink-0" />
+                          Chụp bill
+                        </button>
+                        <label className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-slate-200 whitespace-nowrap cursor-pointer">
+                          <Upload className="w-3.5 h-3.5 shrink-0" />
+                          Chọn bill
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => handleFileSelect(e, 'bill')}
+                          />
+                        </label>
                       </div>
 
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-[#F9E498]">
-                            Ảnh bill thu tiền *
-                          </span>
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => setCameraTarget('bill')}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl gold-btn text-xs font-bold cursor-pointer"
-                            >
-                              <Camera className="w-3.5 h-3.5" />
-                              Chụp bill
-                            </button>
-                            <label className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-slate-200 cursor-pointer">
-                              <Upload className="w-3.5 h-3.5" />
-                              Chọn bill
-                              <input
-                                type="file"
-                                accept="image/*"
-                                className="hidden"
-                                onChange={(e) => handleFileSelect(e, 'bill')}
-                              />
-                            </label>
-                          </div>
+                      {form.billPhoto ? (
+                        <div className="relative w-32 h-32 rounded-xl overflow-hidden border-2 border-[#D4AF37]/60 bg-black">
+                          <img
+                            src={resolveMediaUrl(form.billPhoto)}
+                            alt="Bill chuyển khoản"
+                            className="w-full h-full object-cover"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setForm((prev) => ({ ...prev, billPhoto: null }))}
+                            className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/80 text-white flex items-center justify-center cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
                         </div>
-
-                        {form.billPhoto ? (
-                          <div className="relative w-32 h-32 rounded-xl overflow-hidden border-2 border-[#D4AF37]/60 bg-black">
-                            <img
-                              src={resolveMediaUrl(form.billPhoto)}
-                              alt="Bill thu tiền"
-                              className="w-full h-full object-cover"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => setForm((prev) => ({ ...prev, billPhoto: null }))}
-                              className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/80 text-white flex items-center justify-center cursor-pointer"
-                            >
-                              <X className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="rounded-xl border border-dashed border-[#D4AF37]/40 p-4 text-center text-[11px] text-amber-200/80">
-                            Chưa có ảnh bill — vui lòng chụp hoặc chọn ảnh bill thu tiền
-                          </div>
-                        )}
-                      </div>
+                      ) : (
+                        <div className="rounded-xl border border-dashed border-[#D4AF37]/40 p-4 text-center text-[11px] text-amber-200/80">
+                          Chưa có ảnh bill — vui lòng chụp hoặc chọn ảnh bill chuyển khoản
+                        </div>
+                      )}
                     </div>
-                  )}
+                  </div>
                 </div>
               )}
 
@@ -1059,6 +1152,20 @@ export default function CaseNotesPanel({
         busy={deleting}
         onConfirm={confirmDeleteNote}
         onCancel={() => setDeleteTarget(null)}
+      />
+
+      <ToastBanner
+        toast={
+          notice
+            ? { type: 'success', text: notice }
+            : errorMsg && !modalOpen
+            ? { type: 'error', text: errorMsg }
+            : null
+        }
+        onClose={() => {
+          setNotice('');
+          setErrorMsg('');
+        }}
       />
     </div>
   );

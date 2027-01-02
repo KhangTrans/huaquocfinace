@@ -12,6 +12,7 @@ import {
   X,
   BarChart3,
   FileText,
+  Radio,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import api, { cachedGet, resolveMediaUrl } from '@/services/api';
@@ -36,6 +37,7 @@ import {
 } from '@/components/ui';
 import SalaryStatsPanel from '@/features/salary/SalaryStatsPanel';
 import CaseNotesPanel from '@/features/cases/CaseNotesPanel';
+import LiveShiftsPanel from '@/features/shifts/LiveShiftsPanel';
 
 export default function EmployeeDashboard() {
   const { user, logout, refreshUser } = useAuth();
@@ -47,7 +49,10 @@ export default function EmployeeDashboard() {
   const [payouts, setPayouts] = useState([]);
   const { tab: routeTab } = useParams();
   const navigate = useNavigate();
-  const validTabs = ['attendance', 'notes', 'commissions', 'payouts', 'stats'];
+  const isLiveStaff = user?.role === 'LIVE_STAFF';
+  const validTabs = isLiveStaff
+    ? ['attendance', 'shifts', 'payouts']
+    : ['attendance', 'notes', 'commissions', 'payouts', 'stats'];
   const tab = validTabs.includes(routeTab) ? routeTab : 'attendance';
   const setTab = (nextTab) => navigate(`/employee/${nextTab}`);
   const [busy, setBusy] = useState(false);
@@ -70,12 +75,15 @@ export default function EmployeeDashboard() {
   const loadData = useCallback(async (force = false) => {
     setRefreshing(true);
     try {
-      const [curRes, attRes, comRes, payRes] = await Promise.all([
+      const requests = [
         cachedGet('/attendance/current', { ttlMs: 30_000, force }),
         cachedGet('/attendance', { ttlMs: 60_000, force }),
-        cachedGet('/commissions', { ttlMs: 120_000, force }),
+        isLiveStaff
+          ? Promise.resolve({ data: { commissions: [], summary: { unpaidAmount: 0 } } })
+          : cachedGet('/commissions', { ttlMs: 120_000, force }),
         cachedGet('/payouts', { ttlMs: 120_000, force }),
-      ]);
+      ];
+      const [curRes, attRes, comRes, payRes] = await Promise.all(requests);
       setOpenSession(curRes.data.openSession);
       setSessions(attRes.data.sessions);
       setAttendanceSummary(attRes.data.summary);
@@ -86,7 +94,7 @@ export default function EmployeeDashboard() {
       setInitialLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [isLiveStaff]);
 
   useEffect(() => {
     loadData();
@@ -196,15 +204,22 @@ export default function EmployeeDashboard() {
   const hh = String(Math.floor(elapsedSec / 3600)).padStart(2, '0');
   const mm = String(Math.floor((elapsedSec % 3600) / 60)).padStart(2, '0');
   const ss = String(elapsedSec % 60).padStart(2, '0');
-  const totalUnpaid = (attendanceSummary.unpaidEarned || 0) + (commissionSummary.unpaidAmount || 0);
+  const totalUnpaid =
+    (attendanceSummary.unpaidEarned || 0) + (isLiveStaff ? 0 : commissionSummary.unpaidAmount || 0);
 
-  const navItems = [
-    { id: 'attendance', label: 'Chấm công', icon: Clock },
-    { id: 'notes', label: 'Hồ sơ', icon: FileText },
-    { id: 'commissions', label: 'Hoa hồng', icon: Gift },
-    { id: 'payouts', label: 'Lương', icon: Receipt },
-    { id: 'stats', label: 'Thống kê', icon: BarChart3 },
-  ];
+  const navItems = isLiveStaff
+    ? [
+        { id: 'attendance', label: 'Chấm công', icon: Clock },
+        { id: 'shifts', label: 'Lịch ca', icon: Radio },
+        { id: 'payouts', label: 'Thanh toán', icon: Receipt },
+      ]
+    : [
+        { id: 'attendance', label: 'Chấm công', icon: Clock },
+        { id: 'notes', label: 'Hồ sơ', icon: FileText },
+        { id: 'commissions', label: 'Hoa hồng', icon: Gift },
+        { id: 'payouts', label: 'Lương', icon: Receipt },
+        { id: 'stats', label: 'Thống kê', icon: BarChart3 },
+      ];
 
   if (initialLoading) {
     return <LuxuryLoader fullScreen subtext="Đang đồng bộ dữ liệu làm việc" />;
@@ -240,9 +255,16 @@ export default function EmployeeDashboard() {
               />
             </label>
             <div className="min-w-0">
-              <h1 className="font-bold text-sm sm:text-base truncate text-[#F4F4F5] leading-tight">
-                {user.employee?.fullName || user.username}
-              </h1>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <h1 className="font-bold text-sm sm:text-base truncate text-[#F4F4F5] leading-tight">
+                  {user.employee?.fullName || user.username}
+                </h1>
+                {isLiveStaff && (
+                  <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-400/40 shrink-0">
+                    LIVE
+                  </span>
+                )}
+              </div>
               <p className="text-[11px] text-slate-400">
                 {formatVND(user.employee?.hourlyRate || 50000)}/giờ •{' '}
                 {formatPayoutCycleLabel(user.employee?.defaultPayoutCycle)}
@@ -318,7 +340,11 @@ export default function EmployeeDashboard() {
                 {formatVND(totalUnpaid)}
               </p>
 
-              <div className="grid grid-cols-2 gap-3 pt-3 border-t border-white/[0.08]">
+              <div
+                className={`grid ${
+                  isLiveStaff ? 'grid-cols-1' : 'grid-cols-2'
+                } gap-3 pt-3 border-t border-white/[0.08]`}
+              >
                 <div>
                   <div className="text-xs text-slate-400">Lương giờ</div>
                   <p className="text-base font-bold text-emerald-400 tabular-nums mt-0.5">
@@ -328,13 +354,15 @@ export default function EmployeeDashboard() {
                     {formatMinutes(attendanceSummary.unpaidMinutes)}
                   </p>
                 </div>
-                <div className="text-right">
-                  <div className="text-xs text-slate-400">Hoa hồng</div>
-                  <p className="text-base font-bold text-[#F4F4F5] tabular-nums mt-0.5">
-                    {formatVND(commissionSummary.unpaidAmount)}
-                  </p>
-                  <p className="text-xs text-slate-400">{commissions.length} khoản</p>
-                </div>
+                {!isLiveStaff && (
+                  <div className="text-right">
+                    <div className="text-xs text-slate-400">Hoa hồng</div>
+                    <p className="text-base font-bold text-[#F4F4F5] tabular-nums mt-0.5">
+                      {formatVND(commissionSummary.unpaidAmount)}
+                    </p>
+                    <p className="text-xs text-slate-400">{commissions.length} khoản</p>
+                  </div>
+                )}
               </div>
 
               {/* Thanh hiển thị / cài đặt ngân hàng nhận lương */}
@@ -681,9 +709,11 @@ export default function EmployeeDashboard() {
             </>
           )}
 
-          {tab === 'stats' && <SalaryStatsPanel />}
+          {tab === 'shifts' && isLiveStaff && <LiveShiftsPanel />}
 
-          {tab === 'notes' && (
+          {tab === 'stats' && !isLiveStaff && <SalaryStatsPanel />}
+
+          {tab === 'notes' && !isLiveStaff && (
             <CaseNotesPanel
               openSession={openSession}
               onGoCheckIn={() => setCameraMode('check-in')}

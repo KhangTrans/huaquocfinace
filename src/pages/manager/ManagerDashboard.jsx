@@ -19,6 +19,7 @@ import {
   BarChart3,
   FileText,
   ChevronRight,
+  Radio,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import api, { cachedGet, resolveMediaUrl } from '@/services/api';
@@ -47,12 +48,13 @@ import SalaryStatsPanel from '@/features/salary/SalaryStatsPanel';
 import CaseNotesPanel from '@/features/cases/CaseNotesPanel';
 import AdminNotificationBell from '@/features/notifications/AdminNotificationBell';
 import ManualCheckoutModal from '@/features/attendance/ManualCheckoutModal';
+import LiveShiftsPanel from '@/features/shifts/LiveShiftsPanel';
 
 export default function ManagerDashboard() {
   const { user, logout } = useAuth();
   const { tab: routeTab } = useParams();
   const navigate = useNavigate();
-  const validTabs = ['employees', 'attendance', 'notes', 'commissions', 'payouts', 'stats'];
+  const validTabs = ['employees', 'shifts', 'attendance', 'notes', 'commissions', 'payouts', 'stats'];
   const tab = validTabs.includes(routeTab) ? routeTab : 'employees';
   const setTab = (nextTab) => navigate(`/manager/${nextTab}`);
   const [employees, setEmployees] = useState([]);
@@ -74,6 +76,7 @@ export default function ManagerDashboard() {
     phone: '',
     hourlyRate: 50000,
     defaultPayoutCycle: 'WEEKLY',
+    role: 'EMPLOYEE',
   });
 
   const [comForm, setComForm] = useState({
@@ -141,6 +144,7 @@ export default function ManagerDashboard() {
         phone: '',
         hourlyRate: 50000,
         defaultPayoutCycle: 'WEEKLY',
+        role: 'EMPLOYEE',
       });
       setShowEmpForm(false);
       await loadAll(true);
@@ -321,6 +325,7 @@ export default function ManagerDashboard() {
 
   const navItems = [
     { id: 'employees', label: 'Nhân viên', icon: Users },
+    { id: 'shifts', label: 'Ca Live', icon: Radio },
     { id: 'attendance', label: 'Chấm công', icon: Clock },
     { id: 'notes', label: 'Hồ sơ', icon: FileText },
     { id: 'commissions', label: 'Hoa hồng', icon: Gift },
@@ -500,6 +505,26 @@ export default function ManagerDashboard() {
                     />
                   </div>
                   <div>
+                    <label className="text-xs text-slate-400">Vai trò nhân viên</label>
+                    <LuxurySelect
+                      className="mt-1"
+                      value={empForm.role}
+                      onChange={(val) => setEmpForm({ ...empForm, role: val })}
+                      options={[
+                        {
+                          value: 'EMPLOYEE',
+                          label: 'Nhân viên hồ sơ',
+                          sublabel: 'Chấm công, note hồ sơ, hoa hồng, thống kê',
+                        },
+                        {
+                          value: 'LIVE_STAFF',
+                          label: 'Nhân viên Live',
+                          sublabel: 'Chỉ check-in/out, lịch ca Live & thanh toán',
+                        },
+                      ]}
+                    />
+                  </div>
+                  <div>
                     <label className="text-xs text-slate-400">Chu kỳ trả lương</label>
                     <div className="mt-1 px-3.5 py-2.5 rounded-xl luxury-input text-sm text-[#F3D57A] font-medium">
                       Theo tuần (Thứ 2 - Chủ nhật)
@@ -535,8 +560,15 @@ export default function ManagerDashboard() {
                         online={emp.isCheckedIn}
                       />
                       <div className="min-w-0">
-                        <div className="font-bold text-[#F4F4F5] group-hover:text-[#E6C667] transition-colors truncate">
-                          {emp.fullName}
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="font-bold text-[#F4F4F5] group-hover:text-[#E6C667] transition-colors truncate">
+                            {emp.fullName}
+                          </span>
+                          {emp.role === 'LIVE_STAFF' && (
+                            <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-400/40 shrink-0">
+                              LIVE
+                            </span>
+                          )}
                         </div>
                         <div className="text-xs text-slate-400 truncate">
                           @{emp.username} {emp.phone ? `• ${emp.phone}` : ''}
@@ -1122,6 +1154,9 @@ export default function ManagerDashboard() {
             </div>
           </div>
         )}
+
+        {/* TAB XẾP CA LIVE */}
+        {tab === 'shifts' && <LiveShiftsPanel isManager employees={employees} />}
 
         {/* TAB 5: THỐNG KÊ LƯƠNG */}
         {tab === 'stats' && <SalaryStatsPanel isManager employees={employees} />}
